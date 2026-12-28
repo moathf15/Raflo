@@ -3,3 +3,7 @@ dist/
 *.log
 .DS_Store
 .data/
+__pycache__/
+*.pyc
+# packages and screenshots built for hand-off (rebuilt from git archive)
+deliver/
