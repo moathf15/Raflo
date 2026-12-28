@@ -4,6 +4,10 @@
     var flashText = TempData["flashText"] as string;
     var flashKind = TempData["flashKind"] as string ?? "success";
     var here = Context.Request.Path + Context.Request.QueryString;
+    var path = Context.Request.Path.Value ?? "/";
+    var wide = role == Roles.Admin || role == Roles.Agency;
+    string On(string href, bool exact = false) => (exact ? path.Equals(href, StringComparison.OrdinalIgnoreCase) : path.StartsWith(href, StringComparison.OrdinalIgnoreCase)) ? " active" : "";
+    string Tab(bool on) => on ? "rf-tab rf-tab--on" : "rf-tab";
 }
 <!DOCTYPE html>
 <html lang="@T.Lang" dir="@(T.Rtl ? "rtl" : "ltr")">
@@ -16,75 +20,84 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="lang-@T.Lang">
-<header>
-    <nav class="navbar navbar-expand-md navbar-dark bg-riflo">
+<header class="rf-topbar">
+    <nav class="navbar navbar-light navbar-expand-md">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="/">@T["app.name"]</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="@T["nav.menu"]"><span class="navbar-toggler-icon"></span></button>
+            <a class="rf-brand" href="/" aria-label="@T["app.name"]">RIFLO</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="@T["nav.menu"]"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <div class="collapse navbar-collapse" id="nav">
-                <ul class="navbar-nav me-auto">
+                <ul class="navbar-nav ms-md-4 me-auto gap-1">
                     @if (role == Roles.Admin)
                     {
-                        <li class="nav-item"><a class="nav-link" href="/admin">@T["nav.dashboard"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/admin/agencies">@T["nav.agencies"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/admin/codes">@T["nav.codes"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/admin/licenses">@T["nav.licenses"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/admin/users">@T["nav.users"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/admin/places">@T["nav.places"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin", true))" href="/admin">@T["nav.dashboard"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin/agencies"))" href="/admin/agencies">@T["nav.agencies"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin/codes"))" href="/admin/codes">@T["nav.codes"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin/licenses"))" href="/admin/licenses">@T["nav.licenses"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin/users"))" href="/admin/users">@T["nav.users"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/admin/places"))" href="/admin/places">@T["nav.places"]</a></li>
                     }
                     else if (role == Roles.Agency)
                     {
-                        <li class="nav-item"><a class="nav-link" href="/agency">@T["nav.dashboard"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/agency/trips/new">@T["agency.new_trip"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/agency/settings">@T["nav.settings"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/agency", true))" href="/agency">@T["nav.dashboard"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/agency/trips/new"))" href="/agency/trips/new">@T["agency.new_trip"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/agency/settings"))" href="/agency/settings">@T["nav.settings"]</a></li>
                     }
                     else if (role == Roles.Pilgrim)
                     {
-                        <li class="nav-item"><a class="nav-link" href="/me">@T["nav.my_page"]</a></li>
-                        <li class="nav-item"><a class="nav-link" href="/me/plans/new">@T["pilgrim.new_plan"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/me", true))" href="/me">@T["nav.my_page"]</a></li>
+                        <li class="nav-item"><a class="nav-link@(On("/me/plans/new"))" href="/me/plans/new">@T["pilgrim.new_plan"]</a></li>
                     }
                 </ul>
-                <form method="post" asp-antiforgery="true" action="/account/lang" class="d-flex align-items-center gap-2 my-2 my-md-0">
-                    <input type="hidden" name="returnUrl" value="@here" />
-                    <label class="visually-hidden" for="lang-select">@T["nav.language"]</label>
-                    <select id="lang-select" name="lang" class="form-select form-select-sm js-autosubmit">
-                        @foreach (var l in Texts.Languages)
-                        {
-                            <option value="@l" selected="@(l == T.Lang)">@Texts.LanguageNames[l]</option>
-                        }
-                    </select>
-                    <noscript><button class="btn btn-sm btn-light">@T["common.ok"]</button></noscript>
-                </form>
-                <div class="d-flex gap-2 ms-md-3 my-2 my-md-0">
+                <div class="d-flex flex-wrap align-items-center gap-2 my-2 my-md-0">
+                    <form method="post" asp-antiforgery="true" action="/account/lang" class="d-flex align-items-center">
+                        <input type="hidden" name="returnUrl" value="@here" />
+                        <label class="visually-hidden" for="lang-select">@T["nav.language"]</label>
+                        <select id="lang-select" name="lang" class="form-select form-select-sm rf-lang js-autosubmit">
+                            @foreach (var l in Texts.Languages)
+                            {
+                                <option value="@l" selected="@(l == T.Lang)">@Texts.LanguageNames[l]</option>
+                            }
+                        </select>
+                        <noscript><button class="btn btn-sm btn-outline-secondary">@T["common.ok"]</button></noscript>
+                    </form>
                     @if (role is null)
                     {
-                        <a class="btn btn-sm btn-outline-light" href="/account/login">@T["nav.login"]</a>
-                        <a class="btn btn-sm btn-light" href="/account/register">@T["nav.register"]</a>
+                        <a class="btn btn-sm btn-outline-riflo" href="/account/login">@T["nav.login"]</a>
+                        <a class="btn btn-sm btn-riflo" href="/account/register">@T["nav.register"]</a>
                     }
                     else
                     {
-                        <span class="navbar-text small text-white-50 d-none d-lg-inline">@User.FindFirst("display")?.Value</span>
-                        <a class="btn btn-sm btn-outline-light" href="/account/password">@T["nav.password"]</a>
-                        <form method="post" asp-antiforgery="true" action="/account/logout"><button class="btn btn-sm btn-light">@T["nav.logout"]</button></form>
+                        <span class="rf-user d-none d-lg-inline">@User.FindFirst("display")?.Value</span>
+                        <a class="btn btn-sm btn-outline-secondary" href="/account/password">@T["nav.password"]</a>
+                        <form method="post" asp-antiforgery="true" action="/account/logout"><button class="btn btn-sm btn-outline-secondary">@T["nav.logout"]</button></form>
                     }
                 </div>
             </div>
         </div>
     </nav>
 </header>
-<main class="container py-4">
+<main class="container@(wide ? "" : " page-narrow") py-4">
     @if (flash is not null || flashText is not null)
     {
         <div class="alert alert-@flashKind" role="status">@(flashText ?? T[flash!])</div>
     }
     @RenderBody()
 </main>
-<footer class="border-top py-3 text-muted small">
-    <div class="container d-flex flex-wrap gap-3 justify-content-between">
+<footer class="py-3 small">
+    <div class="container@(wide ? "" : " page-narrow") d-flex flex-wrap gap-3 justify-content-between text-muted">
         <span>@T["app.name"] — @T["app.tagline"]</span>
         <a href="/privacy">@T["nav.privacy"]</a>
     </div>
 </footer>
+@if (role is null || role == Roles.Pilgrim)
+{
+    var meOn = path.Equals("/me", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/me/plans/", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("/me/plans/new", StringComparison.OrdinalIgnoreCase);
+    <nav class="rf-tabbar" aria-label="@T["nav.menu"]">
+        <a class="@Tab(path == "/")" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>@T["home.title"]</a>
+        <a class="@Tab(path.StartsWith("/me/plans/new", StringComparison.OrdinalIgnoreCase))" href="/me/plans/new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>@T["pilgrim.new_plan"]</a>
+        <a class="@Tab(meOn)" href="/me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16.5h7"/></svg>@T["nav.my_page"]</a>
+    </nav>
+}
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 @if (ViewData["Map"] is true) { <script src="~/lib/leaflet/leaflet.js"></script> }
 <script src="~/js/site.js" asp-append-version="true"></script>
