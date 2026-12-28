@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,10 @@ builder.Services.AddScoped<RequestText>();
 builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<PlanService>();
 builder.Services.AddScoped<ILicenseVerifier, RegistryLicenseVerifier>();
+
+// Keys that protect sign-in cookies and form tokens: keep them in a folder that survives restarts and deployments.
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath)).SetApplicationName("Riflo");
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
 {

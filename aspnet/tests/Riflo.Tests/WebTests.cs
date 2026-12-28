@@ -1,0 +1,186 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace Riflo.Tests;
+
+[Collection("sql")]
+public class WebTests(SqlFixture db)
+{
+    private HttpClient Client() => db.Factory!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+
+    private static async Task<string> TokenAsync(HttpClient c, string url)
+    {
+        var html = await c.GetStringAsync(url);
+        return Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+    }
+
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient c, string pageUrl, string postUrl, Dictionary<string, string> form)
+    {
+        form["__RequestVerificationToken"] = await TokenAsync(c, pageUrl);
+        return await c.PostAsync(postUrl, new FormUrlEncodedContent(form));
+    }
+
+    private static string U(string p) => p + Guid.NewGuid().ToString("N")[..6];
+
+    private async Task<HttpClient> RegisterAsync(string kind, string userName, string? license = null, string? nameEn = null)
+    {
+        var c = Client();
+        var form = new Dictionary<string, string>
+        {
+            ["Kind"] = kind, ["UserName"] = userName, ["DisplayName"] = "Test " + kind, ["Password"] = "Secret123", ["ConfirmPassword"] = "Secret123", ["Lang"] = "en", ["AcceptTerms"] = "true"
+        };
+        if (kind == "Agency") { form["AgencyNameAr"] = "حملة الاختبار"; form["AgencyNameEn"] = nameEn ?? "Test Tours"; form["LicenseNumber"] = license!; }
+        var r = await PostAsync(c, "/account/register", "/account/register", form);
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        return c;
+    }
+
+    [SqlFact]
+    public void Scripts_create_every_table_and_the_catalogue()
+    {
+        Assert.Equal(15, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
+        Assert.Equal(42, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places")!);
+        Assert.Equal(35, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places WHERE Status = N'published'")!);
+        Assert.Equal(126, (int)db.Scalar("SELECT COUNT(*) FROM dbo.PlaceTranslations")!);
+    }
+
+    [SqlFact]
+    public async Task Every_public_page_answers()
+    {
+        var c = Client();
+        foreach (var url in new[] { "/", "/account/login", "/account/register", "/account/register?kind=Agency", "/privacy", "/api/places?lang=ur" })
+            Assert.Equal(HttpStatusCode.OK, (await c.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/t/doesnotexist000000000000")).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Username_availability_api()
+    {
+        var name = U("taken");
+        await RegisterAsync("Pilgrim", name);
+        var c = Client();
+        async Task<JsonElement> Check(string n) => JsonDocument.Parse(await c.GetStringAsync("/api/accounts/username-available?userName=" + Uri.EscapeDataString(n))).RootElement;
+        Assert.False((await Check(name.ToUpperInvariant())).GetProperty("available").GetBoolean());
+        Assert.True((await Check(U("free"))).GetProperty("available").GetBoolean());
+        Assert.Equal("invalid", (await Check("x")).GetProperty("reason").GetString());
+        Assert.Equal("reserved", (await Check("admin")).GetProperty("reason").GetString());
+    }
+
+    [SqlFact]
+    public async Task Licence_in_the_registry_is_verified_at_once_others_wait()
+    {
+        var number = "55" + Random.Shared.Next(10000000, 99999999);
+        db.Scalar("INSERT INTO dbo.LicensedCompanies (LicenseNumber, NameAr, Kind) VALUES (@n, N'شركة مرخصة', N'umrah')", ("@n", number));
+        var c = Client();
+        var arabicDigits = string.Concat(number.Select(ch => (char)('٠' + (ch - '0'))));
+        var check = JsonDocument.Parse(await c.GetStringAsync("/api/licenses/check?number=" + Uri.EscapeDataString(arabicDigits))).RootElement;
+        Assert.True(check.GetProperty("found").GetBoolean());
+        Assert.False(check.GetProperty("alreadyRegistered").GetBoolean());
+
+        var user = U("verified");
+        await RegisterAsync("Agency", user, number);
+        Assert.Equal("Verified", db.Scalar("SELECT a.LicenseStatus FROM dbo.Agencies a JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @u", ("@u", user)));
+        check = JsonDocument.Parse(await c.GetStringAsync("/api/licenses/check?number=" + number)).RootElement;
+        Assert.True(check.GetProperty("alreadyRegistered").GetBoolean());
+
+        var other = U("pending");
+        await RegisterAsync("Agency", other, "44" + Random.Shared.Next(10000000, 99999999));
+        Assert.Equal("Pending", db.Scalar("SELECT a.LicenseStatus FROM dbo.Agencies a JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @u", ("@u", other)));
+    }
+
+    [SqlFact]
+    public async Task Posts_without_the_antiforgery_token_are_refused()
+    {
+        var c = Client();
+        var r = await c.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["UserName"] = "a", ["Password"] = "b" }));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Roles_keep_each_area_closed()
+    {
+        var anon = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/agency/summary")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await anon.GetAsync("/admin")).StatusCode);
+        var pilgrim = await RegisterAsync("Pilgrim", U("p"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await pilgrim.GetAsync("/api/agency/summary")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pilgrim.GetAsync("/api/admin/stats")).StatusCode);
+        var r = await pilgrim.GetAsync("/agency");
+        Assert.Contains("/account/denied", r.Headers.Location!.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await pilgrim.GetAsync("/me")).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task An_agency_cannot_touch_another_agencys_trip_and_pilgrims_join_with_the_code()
+    {
+        var lic = "66" + Random.Shared.Next(10000000, 99999999);
+        db.Scalar("INSERT INTO dbo.LicensedCompanies (LicenseNumber, NameAr, Kind) VALUES (@n, N'مرخصة', N'umrah')", ("@n", lic));
+        var owner = await RegisterAsync("Agency", U("own"), lic, "Owner Tours");
+        var r = await PostAsync(owner, "/agency/trips/new", "/agency/trips/save", new()
+        {
+            ["Id"] = "0", ["Title"] = "Test trip", ["HotelName"] = "Hotel", ["HotelLink"] = "https://www.google.com/maps/@24.4689,39.6105,17z",
+            ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-03"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        var tripPath = r.Headers.Location!.ToString();
+        var tripId = int.Parse(tripPath.Split('/').Last());
+
+        var intruder = await RegisterAsync("Agency", U("bad"), "33" + Random.Shared.Next(10000000, 99999999));
+        Assert.Equal(HttpStatusCode.NotFound, (await intruder.GetAsync(tripPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await intruder.GetAsync(tripPath + "/riders.csv")).StatusCode);
+        var del = await PostAsync(intruder, "/agency", tripPath + "/delete", new());
+        Assert.Equal(HttpStatusCode.NotFound, del.StatusCode);
+        Assert.Equal(1, (int)db.Scalar("SELECT COUNT(*) FROM dbo.AgencyTrips WHERE Id = @id", ("@id", tripId))!);
+
+        // The admin's code (set here directly) lets a pilgrim join; a wrong code does not.
+        var code = "OWNER-" + Random.Shared.Next(100, 999);
+        db.Scalar("UPDATE dbo.AgencyTrips SET JoinCode = @c, WelcomeMessage = N'Welcome aboard' WHERE Id = @id", ("@c", code), ("@id", tripId));
+        var pilgrim = await RegisterAsync("Pilgrim", U("joiner"));
+        var bad = await PostAsync(pilgrim, "/me", "/me/join", new() { ["code"] = "NOPE-11" });
+        Assert.Equal(0, (int)db.Scalar("SELECT COUNT(*) FROM dbo.TripMembers WHERE TripId = @id", ("@id", tripId))!);
+        await PostAsync(pilgrim, "/me", "/me/join", new() { ["code"] = code.ToLowerInvariant() });
+        Assert.Equal(1, (int)db.Scalar("SELECT COUNT(*) FROM dbo.TripMembers WHERE TripId = @id", ("@id", tripId))!);
+        Assert.Contains("Welcome aboard", await pilgrim.GetStringAsync("/me"));
+
+        // A plan with the campaign runs the planner end to end.
+        var plan = await PostAsync(pilgrim, "/me/plans/new?trip=" + tripId, "/me/plans/new", new()
+        {
+            ["AgencyTripId"] = tripId.ToString(), ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-03", ["Travellers"] = "2", ["Interests"] = "religious", ["Transport"] = "auto"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, plan.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await pilgrim.GetAsync(plan.Headers.Location!.ToString())).StatusCode);
+        Assert.True((int)db.Scalar("SELECT COUNT(*) FROM dbo.PlanStops s JOIN dbo.PilgrimPlans p ON p.Id = s.PlanId WHERE p.AgencyTripId = @id", ("@id", tripId))! > 0);
+        // Another pilgrim cannot open that plan.
+        var stranger = await RegisterAsync("Pilgrim", U("stranger"));
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(plan.Headers.Location!.ToString())).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Pending_agency_pages_are_not_public()
+    {
+        var c = await RegisterAsync("Agency", U("pend"), "22" + Random.Shared.Next(10000000, 99999999));
+        var r = await PostAsync(c, "/agency/trips/new", "/agency/trips/save", new()
+        {
+            ["Id"] = "0", ["Title"] = "Hidden", ["HotelName"] = "Hotel", ["HotelLat"] = "24.4689", ["HotelLng"] = "39.6105", ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-02"
+        });
+        var id = int.Parse(r.Headers.Location!.ToString().Split('/').Last());
+        var publicId = (string)db.Scalar("SELECT PublicId FROM dbo.AgencyTrips WHERE Id = @id", ("@id", id))!;
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/t/" + publicId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/campaigns/" + publicId)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/t/" + publicId)).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Five_wrong_passwords_lock_the_account_for_a_while()
+    {
+        var name = U("lock");
+        await RegisterAsync("Pilgrim", name);
+        var c = Client();
+        for (int i = 0; i < 5; i++) await PostAsync(c, "/account/login", "/account/login", new() { ["UserName"] = name, ["Password"] = "Wrong1234" });
+        var r = await PostAsync(c, "/account/login", "/account/login", new() { ["UserName"] = name, ["Password"] = "Secret123" });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode); // the form again, with the "locked" message — not a sign-in redirect
+    }
+}

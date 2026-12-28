@@ -81,7 +81,6 @@ public static class Planner
     }
 
     private sealed class Cluster { public int From, To; public List<LockedEvent> Events = new(); public bool Rawdah; }
-    private sealed class Pending { public required PrayerTime P; }
 
     public static DayLayout LayoutDay(DateOnly date, IReadOnlyList<string> placeIds, IReadOnlyDictionary<string, Place> byId, TripPreferences prefs, IReadOnlyList<PrayerTime> prayers, int breakMinutes = DefaultBreak, bool strictBestTime = false)
     {
