@@ -1,31 +1,25 @@
-using System.Diagnostics;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
-using Riflo.Web.Models;
+using Riflo.Web.Data;
 
 namespace Riflo.Web.Controllers;
 
-public class HomeController : Controller
+public class HomeController : BaseController
 {
-    private readonly ILogger<HomeController> _logger;
-
-    public HomeController(ILogger<HomeController> logger)
-    {
-        _logger = logger;
-    }
-
     public IActionResult Index()
     {
+        if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", AccountController.HomeFor(User.FindFirstValue(ClaimTypes.Role) ?? Roles.Pilgrim));
         return View();
     }
 
-    public IActionResult Privacy()
-    {
-        return View();
-    }
+    [Route("privacy")]
+    public IActionResult Privacy() => View();
 
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
+    [Route("error/{code?}")]
+    public IActionResult Error(int? code)
     {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        ViewData["Code"] = code ?? 500;
+        Response.StatusCode = code ?? 500;
+        return View();
     }
 }

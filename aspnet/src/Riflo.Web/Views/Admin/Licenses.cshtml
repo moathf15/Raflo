@@ -1,0 +1,37 @@
+@model List<LicensedCompany>
+@{ ViewData["Title"] = T["nav.licenses"]; }
+<h1 class="h3 mb-1">@T["nav.licenses"]</h1>
+<p class="small text-muted">@T["admin.registry_explain"]</p>
+<div class="row g-3 mb-4">
+    <div class="col-lg-7"><div class="card"><div class="card-body">
+        <h2 class="h6">@T["admin.add_license"]</h2>
+        <form method="post" asp-antiforgery="true" action="/admin/licenses" class="row g-2">
+            <div class="col-sm-4"><label class="form-label small" for="ln">@T["field.license_number"]</label><input class="form-control form-control-sm" id="ln" name="licenseNumber" required maxlength="40" dir="ltr" /></div>
+            <div class="col-sm-4"><label class="form-label small" for="na">@T["field.agency_name_ar"]</label><input class="form-control form-control-sm" id="na" name="nameAr" required maxlength="150" /></div>
+            <div class="col-sm-4"><label class="form-label small" for="ne">@T["field.agency_name_en"]</label><input class="form-control form-control-sm" id="ne" name="nameEn" maxlength="150" dir="ltr" /></div>
+            <div class="col-sm-4"><label class="form-label small" for="kind">@T["field.kind"]</label><select class="form-select form-select-sm" id="kind" name="kind">@foreach (var k in new[] { "umrah", "hajj", "foreign_agent" }) { <option value="@k">@T["kind." + k]</option> }</select></div>
+            <div class="col-sm-8"><label class="form-label small" for="src">@T["field.source"]</label><input class="form-control form-control-sm" id="src" name="source" maxlength="300" placeholder="@T["help.registry_source"]" /></div>
+            <div class="col-12"><button class="btn btn-riflo btn-sm">@T["common.add"]</button></div>
+        </form>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card"><div class="card-body">
+        <h2 class="h6">@T["admin.import_csv"]</h2>
+        <form method="post" asp-antiforgery="true" action="/admin/licenses/import" enctype="multipart/form-data">
+            <label class="visually-hidden" for="file">CSV</label>
+            <input class="form-control form-control-sm mb-2" type="file" id="file" name="file" accept=".csv,text/csv" required />
+            <div class="form-text mb-2" dir="ltr">license_number,name_ar,name_en,kind,source</div>
+            <button class="btn btn-outline-riflo btn-sm">@T["admin.import"]</button>
+        </form>
+    </div></div></div>
+</div>
+<form method="get" class="d-flex gap-2 mb-2"><label class="visually-hidden" for="q">@T["common.search"]</label><input class="form-control" id="q" name="q" value="@ViewData["q"]" placeholder="@T["common.search"]" /><button class="btn btn-outline-secondary">@T["common.search"]</button></form>
+<div class="table-responsive"><table class="table table-sm align-middle">
+    <thead><tr><th>@T["field.license_number"]</th><th>@T["field.agency_name_ar"]</th><th>@T["field.agency_name_en"]</th><th>@T["field.kind"]</th><th>@T["field.source"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var c in Model)
+    {
+        <tr><td dir="ltr">@c.LicenseNumber</td><td>@c.NameAr</td><td dir="ltr">@c.NameEn</td><td>@T["kind." + c.Kind]</td><td class="small">@c.Source</td>
+            <td><form method="post" asp-antiforgery="true" action="/admin/licenses/@c.Id/delete" class="js-confirm" data-confirm="@T["common.confirm_delete"]"><button class="btn btn-sm btn-outline-danger">@T["common.delete"]</button></form></td></tr>
+    }
+    </tbody>
+</table></div>

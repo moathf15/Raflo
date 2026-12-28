@@ -1,0 +1,31 @@
+@model List<Agency>
+@{ ViewData["Title"] = T["nav.agencies"]; var registry = (Dictionary<string, LicensedCompany>)ViewData["Registry"]!; var status = ViewData["status"] as string; }
+<h1 class="h3 mb-3">@T["nav.agencies"]</h1>
+<p class="small text-muted">@T["admin.license_explain"]</p>
+<div class="btn-group mb-3" role="group">
+    <a class="btn btn-sm @(status is null ? "btn-riflo" : "btn-outline-riflo")" href="/admin/agencies">@T["common.all"]</a>
+    @foreach (var st in new[] { LicenseStatuses.Pending, LicenseStatuses.Verified, LicenseStatuses.Rejected }) { <a class="btn btn-sm @(status == st ? "btn-riflo" : "btn-outline-riflo")" href="/admin/agencies?status=@st">@T["license." + st]</a> }
+</div>
+<div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>@T["field.agency_name_ar"]</th><th>@T["field.license_number"]</th><th>@T["admin.in_registry"]</th><th>@T["field.cr_number"]</th><th>@T["field.status"]</th><th>@T["stat.trips"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        registry.TryGetValue(a.LicenseNumber, out var reg);
+        <tr>
+            <td><div class="fw-semibold">@a.NameAr</div><div class="small text-muted">@a.NameEn · <span dir="ltr">@a.Owner!.UserName</span></div></td>
+            <td dir="ltr">@a.LicenseNumber</td>
+            <td>@if (reg is null) { <span class="badge bg-secondary">@T["admin.not_in_registry"]</span> } else { <span class="badge bg-success">✓</span> <span class="small">@reg.NameAr</span> }</td>
+            <td dir="ltr">@a.CrNumber</td>
+            <td><partial name="_LicenseBadge" model="a.LicenseStatus" /></td>
+            <td>@a.Trips.Count</td>
+            <td class="text-nowrap">
+                @foreach (var st in new[] { LicenseStatuses.Verified, LicenseStatuses.Rejected, LicenseStatuses.Pending }.Where(x => x != a.LicenseStatus))
+                {
+                    <form method="post" asp-antiforgery="true" action="/admin/agencies/@a.Id/license" class="d-inline"><input type="hidden" name="status" value="@st" /><button class="btn btn-sm @(st == LicenseStatuses.Verified ? "btn-outline-success" : st == LicenseStatuses.Rejected ? "btn-outline-danger" : "btn-outline-secondary")">@T["admin.set_" + st]</button></form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table></div>

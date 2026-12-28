@@ -1,0 +1,19 @@
+@model List<PlaceRow>
+@{ ViewData["Title"] = T["nav.places"]; var status = Context.Request.Query["status"].ToString(); }
+<h1 class="h3 mb-3">@T["nav.places"]</h1>
+<div class="btn-group mb-3" role="group">
+    <a class="btn btn-sm @(status == "" ? "btn-riflo" : "btn-outline-riflo")" href="/admin/places">@T["common.all"]</a>
+    @foreach (var st in new[] { "published", "review", "draft", "hidden" }) { <a class="btn btn-sm @(status == st ? "btn-riflo" : "btn-outline-riflo")" href="/admin/places?status=@st">@T["status." + st]</a> }
+</div>
+<div class="table-responsive"><table class="table table-sm align-middle">
+    <thead><tr><th>@T["field.name"]</th><th>@T["field.category"]</th><th>@T["field.status"]</th><th>@T["field.hours"]</th><th>@T["field.visit_minutes"]</th><th>@T["field.cost"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var p in Model)
+    {
+        <tr><td>@p.NameAr @if (p.Sacred) { <span class="badge bg-dark">@T["admin.sacred"]</span> }</td><td>@T["cat." + p.Category]</td>
+            <td><span class="badge @(p.Status == "published" ? "bg-success" : p.Status == "review" ? "bg-warning text-dark" : "bg-secondary")">@T["status." + p.Status]</span></td>
+            <td class="small">@(p.OpeningHoursText ?? "—")</td><td>@p.VisitMinutes</td><td>@p.CostPerPerson</td>
+            <td><a class="btn btn-sm btn-outline-riflo" href="/admin/places/@p.Id">@T["common.edit"]</a></td></tr>
+    }
+    </tbody>
+</table></div>

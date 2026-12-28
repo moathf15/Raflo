@@ -1,0 +1,6 @@
+@{ var code = (int)(ViewData["Code"] ?? 500); ViewData["Title"] = code.ToString(); }
+<div class="text-center py-5">
+    <h1 class="display-4">@code</h1>
+    <p class="lead">@(code == 404 ? T["error.404"] : code == 403 ? T["error.403"] : code == 429 ? T["error.429"] : T["error.500"])</p>
+    <a class="btn btn-riflo" href="/">@T["error.home"]</a>
+</div>

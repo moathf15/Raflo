@@ -1,0 +1,49 @@
+@model PlanInput
+@{ ViewData["Title"] = T["pilgrim.new_plan"]; var campaigns = ViewData["Campaigns"] as List<AgencyTrip> ?? new(); }
+<h1 class="h3 mb-3">@T["pilgrim.new_plan"]</h1>
+<partial name="_Errors" />
+<form method="post" asp-antiforgery="true" action="/me/plans/new" class="card"><div class="card-body row g-3">
+    @if (campaigns.Count > 0)
+    {
+        <div class="col-12"><label class="form-label" for="AgencyTripId">@T["plan.campaign"]</label>
+            <select class="form-select" id="AgencyTripId" name="AgencyTripId">
+                <option value="">@T["plan.no_campaign"]</option>
+                @foreach (var c in campaigns) { <option value="@c.Id" selected="@(c.Id == Model.AgencyTripId)">@c.Title</option> }
+            </select>
+            <div class="form-text">@T["plan.campaign_help"]</div></div>
+    }
+    <div class="col-12"><label class="form-label" for="Title">@T["plan.title"]</label><input class="form-control" id="Title" name="Title" value="@Model.Title" maxlength="120" placeholder="@T["plan.default_title"]" /></div>
+    <div class="col-sm-6"><label class="form-label" for="StartDate">@T["plan.start"]</label><input class="form-control" type="date" id="StartDate" name="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" required /></div>
+    <div class="col-sm-6"><label class="form-label" for="EndDate">@T["plan.end"]</label><input class="form-control" type="date" id="EndDate" name="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" required /><div class="form-text">@T["plan.max_days"]</div></div>
+    <fieldset class="col-12"><legend class="form-label">@T["plan.interests"]</legend>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var c in Categories.All)
+            {
+                <input type="checkbox" class="btn-check" id="cat-@c" name="Interests" value="@c" checked="@Model.Interests.Contains(c)" />
+                <label class="btn btn-outline-riflo" for="cat-@c">@T["cat." + c]</label>
+            }
+        </div></fieldset>
+    <div class="col-sm-4"><label class="form-label" for="Travellers">@T["plan.travellers"]</label><input class="form-control" type="number" min="1" max="20" id="Travellers" name="Travellers" value="@Model.Travellers" /></div>
+    <div class="col-sm-4"><label class="form-label" for="Transport">@T["plan.transport"]</label>
+        <select class="form-select" id="Transport" name="Transport">
+            @foreach (var m in new[] { "auto", "walk", "taxi" }) { <option value="@m" selected="@(m == Model.Transport)">@T["transport." + m]</option> }
+        </select></div>
+    <div class="col-sm-4"><label class="form-label" for="RestAfterDhuhr">@T["plan.rest_after_dhuhr"]</label>
+        <select class="form-select" id="RestAfterDhuhr" name="RestAfterDhuhr">
+            <option value="">@T["plan.no_rest"]</option>
+            @foreach (var r in new[] { 60, 90, 120, 180 }) { <option value="@r" selected="@(r == Model.RestAfterDhuhr)">@T.F("plan.minutes", r)</option> }
+        </select></div>
+    <div class="col-sm-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="StartAfterFajr" name="StartAfterFajr" value="true" checked="@Model.StartAfterFajr" /><label class="form-check-label" for="StartAfterFajr">@T["plan.after_fajr"]</label></div></div>
+    <div class="col-sm-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="RelaxedPace" name="RelaxedPace" value="true" checked="@Model.RelaxedPace" /><label class="form-check-label" for="RelaxedPace">@T["plan.relaxed"]</label></div></div>
+    <div class="col-sm-6"><label class="form-label" for="FirstDayStart">@T["plan.first_day_start"]</label><input class="form-control" type="time" id="FirstDayStart" name="FirstDayStart" value="@Model.FirstDayStart" /></div>
+    <div class="col-sm-6"><label class="form-label" for="LastDayEnd">@T["plan.last_day_end"]</label><input class="form-control" type="time" id="LastDayEnd" name="LastDayEnd" value="@Model.LastDayEnd" /></div>
+    <fieldset class="col-12 border rounded-3 p-3"><legend class="form-label fs-6 float-none w-auto px-1">@T["plan.rawdah"]</legend>
+        <div class="row g-2">
+            <div class="col-sm-4"><label class="form-label small" for="RawdahDate">@T["plan.rawdah_date"]</label><input class="form-control" type="date" id="RawdahDate" name="RawdahDate" value="@Model.RawdahDate?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-sm-4"><label class="form-label small" for="RawdahStart">@T["plan.rawdah_from"]</label><input class="form-control" type="time" id="RawdahStart" name="RawdahStart" value="@Model.RawdahStart" /></div>
+            <div class="col-sm-4"><label class="form-label small" for="RawdahEnd">@T["plan.rawdah_to"]</label><input class="form-control" type="time" id="RawdahEnd" name="RawdahEnd" value="@Model.RawdahEnd" /></div>
+        </div>
+        <div class="form-text">@T["plan.rawdah_help"]</div>
+    </fieldset>
+    <div class="col-12"><button class="btn btn-riflo btn-lg">@T["plan.generate"]</button></div>
+</div></form>

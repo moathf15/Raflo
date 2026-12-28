@@ -1,0 +1,2 @@
+@model string
+<span class="badge @(Model == LicenseStatuses.Verified ? "bg-success" : Model == LicenseStatuses.Rejected ? "bg-danger" : "bg-warning text-dark")">@T["license." + Model]</span>

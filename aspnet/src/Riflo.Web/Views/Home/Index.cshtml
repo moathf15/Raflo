@@ -1,8 +1,15 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
-}
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@{ ViewData["Title"] = T["home.title"]; }
+<section class="hero rounded-4 p-4 p-md-5 mb-4">
+    <h1 class="display-6 fw-bold">@T["home.headline"]</h1>
+    <p class="lead">@T["home.lead"]</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-riflo btn-lg" href="/account/register?kind=Pilgrim">@T["home.cta_pilgrim"]</a>
+        <a class="btn btn-outline-dark btn-lg" href="/account/register?kind=Agency">@T["home.cta_agency"]</a>
+        <a class="btn btn-link btn-lg" href="/account/login">@T["home.have_account"]</a>
+    </div>
+</section>
+<div class="row g-3">
+    <div class="col-md-4"><div class="card h-100"><div class="card-body"><h2 class="h5">@T["home.f1_title"]</h2><p class="mb-0">@T["home.f1_text"]</p></div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body"><h2 class="h5">@T["home.f2_title"]</h2><p class="mb-0">@T["home.f2_text"]</p></div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body"><h2 class="h5">@T["home.f3_title"]</h2><p class="mb-0">@T["home.f3_text"]</p></div></div></div>
 </div>

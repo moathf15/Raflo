@@ -308,7 +308,7 @@ public static class Planner
             bool closedToday = hours is not null && today is null;
             var best = BestTime(place.BestTime);
             int start = Math.Max(arrive, OpensAt(place, arrive));
-            while (pending.Count > 0 && pending[0].At < start) { var p = Shift(); start = Math.Max(start, Pray(p, Math.Max(p.At, arrive), i - 1, "waiting")); }
+            while (pending.Count > 0 && pending[0].At <= start) { var p = Shift(); start = Math.Max(start, Pray(p, Math.Max(p.At, arrive), i - 1, "waiting")); }
             int end = start + place.VisitMinutes;
             while (pending.Count > 0 && pending[0].At < end)
             {

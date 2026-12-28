@@ -1,0 +1,61 @@
+@model CampaignView
+@{
+    var t = Model.Trip; var a = t.Agency!;
+    ViewData["Title"] = t.Title;
+    var hotel = MapLinks.GoogleMaps(new LatLng(t.HotelLat, t.HotelLng));
+    var agencyName = T.Lang == "ar" || a.NameEn is null ? a.NameAr : a.NameEn;
+}
+@if (!Model.Verified) { <div class="alert alert-warning">@T["campaign.not_verified_preview"]</div> }
+<section class="hero rounded-4 p-4 mb-4">
+    <div class="small text-uppercase fw-semibold text-riflo">@agencyName</div>
+    <h1 class="h3 fw-bold mb-1">@t.Title</h1>
+    <div class="text-muted">@T.Date(t.StartDate) — @T.Date(t.EndDate)</div>
+    <div class="mt-3 d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-dark" href="@hotel" target="_blank" rel="noopener">🏨 @t.HotelName — @T["campaign.open_map"]</a>
+        @if (a.GuideWhatsApp is not null) { <a class="btn btn-success" href="https://wa.me/@a.GuideWhatsApp" target="_blank" rel="noopener">@T["campaign.talk_to_guide"]</a> }
+    </div>
+</section>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <h2 class="h5">@T["campaign.programme"]</h2>
+        <partial name="_Programme" model="(t, Model.Places)" />
+        <p class="small text-muted mt-2">@T["campaign.programme_note"]</p>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h5">@T["campaign.already_booked"]</h2>
+            @if (Model.IsMember)
+            {
+                <p class="mb-2">@T["campaign.you_are_member"]</p>
+                <a class="btn btn-riflo" href="/me">@T["nav.my_page"]</a>
+            }
+            else if (Model.IsPilgrim)
+            {
+                @if (Model.JoinError == "bad_code") { <div class="alert alert-danger py-2">@T["err.bad_code"]</div> }
+                <form method="post" asp-antiforgery="true" action="/t/@t.PublicId/join" class="d-flex gap-2">
+                    <label class="visually-hidden" for="code">@T["field.join_code"]</label>
+                    <input class="form-control" id="code" name="code" placeholder="@T["field.join_code"]" required maxlength="40" dir="auto" />
+                    <button class="btn btn-riflo text-nowrap">@T["campaign.join"]</button>
+                </form>
+                <div class="form-text">@T["campaign.code_help"]</div>
+            }
+            else if (User.Identity?.IsAuthenticated != true)
+            {
+                <p class="mb-2">@T["campaign.login_to_join"]</p>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-riflo" href="/account/register?kind=Pilgrim&returnUrl=@Uri.EscapeDataString("/t/" + t.PublicId)">@T["nav.register"]</a>
+                    <a class="btn btn-outline-riflo" href="/account/login?returnUrl=@Uri.EscapeDataString("/t/" + t.PublicId)">@T["nav.login"]</a>
+                </div>
+            }
+        </div></div>
+        @if (Model.Verified && (a.BookingWhatsApp is not null || a.BookingUrl is not null))
+        {
+            <div class="card"><div class="card-body">
+                <h2 class="h5">@T["campaign.not_booked"]</h2>
+                <p class="small">@T["campaign.booking_help"]</p>
+                <a class="btn btn-outline-success w-100" href="/t/@t.PublicId/book" rel="nofollow noopener" target="_blank">@T["campaign.join_this"]</a>
+                <p class="small text-muted mt-2 mb-0">@T["campaign.booking_privacy"]</p>
+            </div></div>
+        }
+    </div>
+</div>

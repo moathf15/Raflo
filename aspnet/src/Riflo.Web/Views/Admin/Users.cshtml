@@ -1,0 +1,23 @@
+@model List<User>
+@{ ViewData["Title"] = T["nav.users"]; }
+<h1 class="h3 mb-3">@T["nav.users"]</h1>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-sm-6"><label class="visually-hidden" for="q">@T["common.search"]</label><input class="form-control" id="q" name="q" value="@ViewData["q"]" placeholder="@T["common.search"]" /></div>
+    <div class="col-sm-4"><label class="visually-hidden" for="role">@T["field.role"]</label>
+        <select class="form-select" id="role" name="role"><option value="">@T["common.all"]</option>@foreach (var r in new[] { Roles.Pilgrim, Roles.Agency, Roles.Admin }) { <option value="@r" selected="@((string?)ViewData["role"] == r)">@T["role." + r]</option> }</select></div>
+    <div class="col-sm-2"><button class="btn btn-outline-secondary w-100">@T["common.search"]</button></div>
+</form>
+<div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>@T["field.username"]</th><th>@T["field.display_name"]</th><th>@T["field.role"]</th><th>@T["field.created"]</th><th>@T["field.last_login"]</th><th>@T["field.status"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr class="@(u.IsActive ? "" : "table-secondary")">
+            <td dir="ltr">@u.UserName</td><td>@u.DisplayName @if (u.Agency is not null) { <div class="small text-muted">@u.Agency.NameAr</div> }</td>
+            <td>@T["role." + u.Role]</td><td class="small" dir="ltr">@u.CreatedAt.ToString("yyyy-MM-dd")</td><td class="small" dir="ltr">@u.LastLoginAt?.ToString("yyyy-MM-dd HH:mm")</td>
+            <td>@(u.IsActive ? T["common.active"] : T["common.disabled"])</td>
+            <td><form method="post" asp-antiforgery="true" action="/admin/users/@u.Id/active"><input type="hidden" name="active" value="@(!u.IsActive ? "true" : "false")" /><button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")">@(u.IsActive ? T["admin.disable"] : T["admin.enable"])</button></form></td>
+        </tr>
+    }
+    </tbody>
+</table></div>

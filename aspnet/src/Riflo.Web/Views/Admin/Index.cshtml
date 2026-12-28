@@ -1,0 +1,20 @@
+@model AdminDashboard
+@{ ViewData["Title"] = T["nav.dashboard"]; }
+<h1 class="h3 mb-3">@T["admin.title"]</h1>
+@if (Model.AgenciesPending > 0) { <div class="alert alert-warning">@T.F("admin.pending_alert", Model.AgenciesPending) <a href="/admin/agencies?status=Pending">@T["common.review"]</a></div> }
+<div class="row g-3 mb-4">
+    @await Html.PartialAsync("_StatTile", (T["stat.users"], Model.Users, (string?)T.F("stat.of_them_pilgrims", Model.Pilgrims)))
+    @await Html.PartialAsync("_StatTile", (T["nav.agencies"], Model.Agencies, (string?)T.F("stat.verified_pending", Model.AgenciesVerified, Model.AgenciesPending)))
+    @await Html.PartialAsync("_StatTile", (T["stat.trips"], Model.Trips, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.members"], Model.Members, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.buses"], Model.Buses, (string?)T.F("stat.seats_n", Model.Seats)))
+    @await Html.PartialAsync("_StatTile", (T["stat.plans"], Model.Plans, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["nav.places"], Model.Places, (string?)T.F("stat.published_n", Model.PlacesPublished)))
+    @await Html.PartialAsync("_StatTile", (T["nav.licenses"], Model.LicensedCompanies, (string?)null))
+    @foreach (var (type, count) in Model.Events) { @await Html.PartialAsync("_StatTile", (T["counter." + type], count, (string?)null)) }
+</div>
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/agencies.csv">@T["admin.export_agencies"]</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/trips.csv">@T["admin.export_trips"]</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/places.csv">@T["admin.export_places"]</a>
+</div>

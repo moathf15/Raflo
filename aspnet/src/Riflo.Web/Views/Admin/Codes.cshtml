@@ -1,0 +1,30 @@
+@model List<AgencyTrip>
+@{ ViewData["Title"] = T["nav.codes"]; var suggestions = (Dictionary<int, string>)ViewData["Suggestions"]!; }
+<h1 class="h3 mb-1">@T["nav.codes"]</h1>
+<p class="small text-muted">@T["admin.codes_explain"]</p>
+@if (Model.Count == 0) { <p class="text-muted">@T["agency.no_trips"]</p> }
+@foreach (var t in Model)
+{
+    var verified = t.Agency!.LicenseStatus == LicenseStatuses.Verified;
+    var code = t.JoinCode ?? (suggestions.TryGetValue(t.Id, out var s) ? s : "");
+    var welcome = t.WelcomeMessage ?? T.F("admin.welcome_default", t.Agency.NameAr, t.Title);
+    <div class="card mb-3"><div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+            <div><div class="fw-semibold">@t.Agency.NameAr — @t.Title</div><div class="small text-muted" dir="ltr">@t.StartDate.ToString("yyyy-MM-dd") → @t.EndDate.ToString("yyyy-MM-dd")</div></div>
+            <div><partial name="_LicenseBadge" model="t.Agency.LicenseStatus" /> @if (t.JoinCode is not null) { <span class="badge bg-success">@T["admin.code_active"]</span> }</div>
+        </div>
+        @if (!verified) { <div class="alert alert-warning py-2 small mb-0">@T["err.agency_not_verified"]</div> }
+        else
+        {
+            <form method="post" asp-antiforgery="true" action="/admin/codes/@t.Id" class="row g-2">
+                <div class="col-md-4"><label class="form-label small" for="code-@t.Id">@T["field.join_code"]</label><input class="form-control" id="code-@t.Id" name="code" value="@code" required maxlength="40" dir="auto" /><div class="form-text">@(t.JoinCode is null ? T["admin.code_suggested"] : T["admin.code_editable"])</div></div>
+                <div class="col-md-8"><label class="form-label small" for="welcome-@t.Id">@T["field.welcome"]</label><textarea class="form-control" id="welcome-@t.Id" name="welcomeMessage" rows="2" maxlength="500">@welcome</textarea></div>
+                <div class="col-12 d-flex gap-2"><button class="btn btn-riflo btn-sm">@(t.JoinCode is null ? T["admin.create_code"] : T["common.save"])</button></div>
+            </form>
+            @if (t.JoinCode is not null)
+            {
+                <form method="post" asp-antiforgery="true" action="/admin/codes/@t.Id" class="mt-2 js-confirm" data-confirm="@T["admin.clear_code_confirm"]"><input type="hidden" name="code" value="-" /><input type="hidden" name="clear" value="true" /><button class="btn btn-link btn-sm text-danger p-0">@T["admin.clear_code"]</button></form>
+            }
+        }
+    </div></div>
+}

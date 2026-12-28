@@ -1,0 +1,14 @@
+@model AgencySettingsInput
+@{ ViewData["Title"] = T["nav.settings"]; var a = (Agency)ViewData["Agency"]!; }
+<h1 class="h3 mb-3">@T["nav.settings"]</h1>
+<partial name="_Errors" />
+<form method="post" asp-antiforgery="true" action="/agency/settings" class="card"><div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label" for="NameAr">@T["field.agency_name_ar"]</label><input class="form-control" id="NameAr" name="NameAr" value="@Model.NameAr" required maxlength="150" dir="rtl" /></div>
+    <div class="col-md-6"><label class="form-label" for="NameEn">@T["field.agency_name_en"]</label><input class="form-control" id="NameEn" name="NameEn" value="@Model.NameEn" maxlength="150" dir="ltr" /></div>
+    <div class="col-md-6"><label class="form-label">@T["field.license_number"]</label><div class="form-control-plaintext"><span dir="ltr">@a.LicenseNumber</span> <partial name="_LicenseBadge" model="a.LicenseStatus" /></div><div class="form-text">@T["agency.license_fixed"]</div></div>
+    <div class="col-md-6"><label class="form-label" for="CrNumber">@T["field.cr_number"]</label><input class="form-control" id="CrNumber" name="CrNumber" value="@Model.CrNumber" maxlength="40" dir="ltr" /></div>
+    <div class="col-md-6"><label class="form-label" for="GuideWhatsApp">@T["field.guide_whatsapp"]</label><input class="form-control" id="GuideWhatsApp" name="GuideWhatsApp" value="@Model.GuideWhatsApp" inputmode="tel" dir="ltr" placeholder="9665XXXXXXXX" /><div class="form-text">@T["help.guide_whatsapp"]</div></div>
+    <div class="col-md-6"><label class="form-label" for="BookingWhatsApp">@T["field.booking_whatsapp"]</label><input class="form-control" id="BookingWhatsApp" name="BookingWhatsApp" value="@Model.BookingWhatsApp" inputmode="tel" dir="ltr" placeholder="9665XXXXXXXX" /></div>
+    <div class="col-12"><label class="form-label" for="BookingUrl">@T["field.booking_url"]</label><input class="form-control" id="BookingUrl" name="BookingUrl" value="@Model.BookingUrl" type="url" dir="ltr" placeholder="https://" /><div class="form-text">@T["help.booking"]</div></div>
+    <div class="col-12"><button class="btn btn-riflo">@T["common.save"]</button></div>
+</div></form>

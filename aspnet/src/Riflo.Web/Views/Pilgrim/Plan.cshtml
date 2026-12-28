@@ -1,0 +1,120 @@
+@model PlanPage
+@using Riflo.Core.Planning
+@{
+    ViewData["Title"] = Model.Plan.Title;
+    var dayCount = Model.Days.Count;
+    string Name(string id) => Model.ById.TryGetValue(id, out var p) ? p.Text(T.Lang).Name : id;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">@Model.Plan.Title</h1>
+        <div class="text-muted small">@T.Date(Model.Plan.StartDate) — @T.Date(Model.Plan.EndDate)@(Model.Plan.StartLabel is null ? "" : " · " + T["plan.from"] + " " + Model.Plan.StartLabel)</div>
+    </div>
+    <div class="d-flex gap-2 no-print">
+        <button type="button" class="btn btn-outline-secondary btn-sm js-print">@T["plan.print"]</button>
+        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/regenerate" class="js-confirm" data-confirm="@T["plan.regenerate_confirm"]"><button class="btn btn-outline-riflo btn-sm">@T["plan.regenerate"]</button></form>
+        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/delete" class="js-confirm" data-confirm="@T["plan.delete_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.delete"]</button></form>
+    </div>
+</div>
+@foreach (var c in Model.RawdahClashes)
+{
+    <div class="alert alert-warning">@T.F("plan.rawdah_clash", T["event." + c.Type], RequestText.Hm(c.Start), RequestText.Hm(c.End))</div>
+}
+@for (int d = 0; d < dayCount; d++)
+{
+    var day = Model.Days[d];
+    var layout = day.Layout;
+    var items = layout.Day.Stops.Select((s, i) => (At: s.Start, Order: 1, Stop: (Stop?)s, Index: i, Break: (Break?)null))
+        .Concat(layout.Day.Breaks.Select(b => (At: b.At, Order: b.Kind == "prayer" && b.Phase == "in_visit" ? 2 : 0, Stop: (Stop?)null, Index: -1, Break: (Break?)b)))
+        .OrderBy(x => x.At).ThenBy(x => x.Order).ToList();
+    <section class="card mb-4 day-card">
+        <div class="card-header d-flex flex-wrap justify-content-between gap-2">
+            <h2 class="h5 mb-0">@T.F("plan.day_n", d + 1) — @T.Date(day.Date)</h2>
+            <div class="small prayers" dir="ltr">@foreach (var p in day.Prayers) { <span class="me-2">@T["prayer." + p.Prayer] @RequestText.Hm(p.At)</span> }</div>
+        </div>
+        <div class="card-body">
+            @if (layout.Problems.Count > 0)
+            {
+                <div class="alert alert-warning py-2 small">@foreach (var pr in layout.Problems.Select(x => x.Problem).Distinct()) { <div>@T["problem." + pr]</div> }</div>
+            }
+            @if (items.Count == 0)
+            {
+                <p class="text-muted mb-0">@T["plan.free_day"]</p>
+            }
+            <ol class="timeline list-unstyled mb-0">
+                @foreach (var it in items)
+                {
+                    if (it.Stop is { } s)
+                    {
+                        var place = Model.ById.TryGetValue(s.PlaceId, out var pl) ? pl : null;
+                        var text = place?.Text(T.Lang);
+                        <li class="tl-item tl-visit">
+                            <div class="tl-time" dir="ltr">@RequestText.Hm(s.Start)</div>
+                            <div class="tl-body">
+                                @if (s.TravelFromPrevious is int travel) { <div class="small text-muted">@T["mode." + s.Mode] · @T.F("plan.minutes", travel) · <span dir="ltr">@s.DistanceKm km</span></div> }
+                                <div class="fw-semibold">@(text?.Name ?? s.PlaceId) <span class="badge bg-light text-dark border">@T["cat." + (place?.Category ?? "history")]</span></div>
+                                @if (text is not null)
+                                {
+                                    <div class="small">@text.Value.Summary</div>
+                                    <div class="small text-muted">⏱ @T.F("plan.minutes", place!.VisitMinutes)@(text.Value.Hours is null ? "" : " · " + text.Value.Hours)</div>
+                                    @if (text.Value.Etiquette is not null) { <div class="small etiquette">@text.Value.Etiquette</div> }
+                                }
+                                @if (s.Warning is not null) { <div class="small warn-text">⚠ @T["warn." + s.Warning]</div> }
+                                <div class="d-flex flex-wrap gap-1 mt-1 no-print">
+                                    @if (place is not null) { <a class="btn btn-link btn-sm p-0 me-2" target="_blank" rel="noopener" href="@(place.GooglePlaceId is null ? MapLinks.GoogleMaps(place.Location) : MapLinks.GoogleMapsPlace(place.GooglePlaceId, place.Name))">@T["campaign.open_map"]</a> }
+                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="up" /><button class="btn btn-outline-secondary btn-sm" aria-label="@T["plan.up"]">↑</button></form>
+                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="down" /><button class="btn btn-outline-secondary btn-sm" aria-label="@T["plan.down"]">↓</button></form>
+                                    @if (dayCount > 1)
+                                    {
+                                        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop" class="d-flex gap-1"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="move" />
+                                            <label class="visually-hidden" for="mv-@d-@it.Index">@T["plan.move_to"]</label>
+                                            <select class="form-select form-select-sm" id="mv-@d-@it.Index" name="toDay">@for (int o = 0; o < dayCount; o++) { if (o != d) { <option value="@o">@T.F("plan.day_n", o + 1)</option> } }</select>
+                                            <button class="btn btn-outline-secondary btn-sm text-nowrap">@T["plan.move"]</button></form>
+                                    }
+                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="remove" /><button class="btn btn-outline-danger btn-sm">@T["common.remove"]</button></form>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                    else if (it.Break is { } b)
+                    {
+                        <li class="tl-item tl-@b.Kind">
+                            <div class="tl-time" dir="ltr">@RequestText.Hm(b.At)</div>
+                            <div class="tl-body">
+                                @switch (b.Kind)
+                                {
+                                    case "prayer": <span>🕌 @T.F("plan.prayer", T["prayer." + b.Prayer])@(b.Phase == "in_visit" ? " — " + T["plan.during_visit"] : "")</span> break;
+                                    case "rest": <span>🛏 @T.F("plan.rest", T.F("plan.minutes", b.Until - b.At))</span> break;
+                                    case "rawdah": <span>🟢 @T["plan.rawdah_block"] <span dir="ltr">(@RequestText.Hm(b.At)–@RequestText.Hm(b.Until))</span></span> break;
+                                    case "locked":
+                                        var names = b.Event!.PlaceIds.Select(Name).Concat(b.Event.CustomPlaces.Select(c => c.Name)).ToList();
+                                        <div class="fw-semibold">🚌 @T["plan.with_group"]: @T["event." + b.Event.Type]@(string.IsNullOrEmpty(b.Event.Note) ? "" : " — " + b.Event.Note) <span dir="ltr">(@RequestText.Hm(b.At)–@(b.Until == 1440 ? "24:00" : RequestText.Hm(b.Until)))</span></div>
+                                        @if (names.Count > 0) { <div class="small">@string.Join("، ", names)</div> }
+                                        break;
+                                }
+                            </div>
+                        </li>
+                    }
+                }
+            </ol>
+        </div>
+    </section>
+}
+@if (Model.Unscheduled.Count > 0)
+{
+    <section class="card no-print"><div class="card-body">
+        <h2 class="h5">@T["plan.not_in_plan"]</h2>
+        <ul class="list-unstyled mb-0">
+            @foreach (var u in Model.Unscheduled)
+            {
+                <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-bottom">
+                    <span class="flex-grow-1">@Name(u.PlaceId) — <span class="small text-muted">@T["reason." + u.Reason]@(u.CanFitOn is DateOnly cf ? " (" + T.Date(cf) + ")" : "")</span></span>
+                    @if (u.Reason == "not_added")
+                    {
+                        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/add"><input type="hidden" name="placeId" value="@u.PlaceId" /><button class="btn btn-sm btn-outline-riflo">@T["plan.add"]</button></form>
+                    }
+                </li>
+            }
+        </ul>
+    </div></section>
+}

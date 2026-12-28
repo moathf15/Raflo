@@ -1,0 +1,39 @@
+@model AgencyDashboard
+@{ ViewData["Title"] = T["nav.dashboard"]; var total = Model.Total; }
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><h1 class="h3 mb-1">@Model.Agency.NameAr</h1><div class="small">@T["field.license_number"]: <span dir="ltr">@Model.Agency.LicenseNumber</span> <partial name="_LicenseBadge" model="Model.Agency.LicenseStatus" /></div></div>
+    <div class="d-flex gap-2"><a class="btn btn-riflo" href="/agency/trips/new">@T["agency.new_trip"]</a><a class="btn btn-outline-secondary" href="/agency/settings">@T["nav.settings"]</a></div>
+</div>
+@if (Model.Agency.LicenseStatus == LicenseStatuses.Pending) { <div class="alert alert-warning">@T["agency.pending_note"]</div> }
+@if (Model.Agency.LicenseStatus == LicenseStatuses.Rejected) { <div class="alert alert-danger">@T["agency.rejected_note"]</div> }
+@if (Model.Agency.GuideWhatsApp is null || (Model.Agency.BookingWhatsApp is null && Model.Agency.BookingUrl is null)) { <div class="alert alert-info">@T["agency.contacts_missing"] <a href="/agency/settings">@T["nav.settings"]</a></div> }
+<div class="row g-3 mb-4">
+    @await Html.PartialAsync("_StatTile", (T["stat.trips"], Model.Trips.Count, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.members"], total.Members, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.buses"], total.Buses, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.seats"], total.Seats, (string?)T.F("stat.free_seats", Math.Max(0, total.Seats - total.Assigned))))
+    @await Html.PartialAsync("_StatTile", (T["stat.riders"], total.Assigned, (string?)null))
+    @await Html.PartialAsync("_StatTile", (T["stat.unassigned"], total.Unassigned, (string?)null))
+</div>
+<h2 class="h5">@T["agency.trips"]</h2>
+@if (Model.Trips.Count == 0) { <p class="text-muted">@T["agency.no_trips"]</p> }
+else
+{
+    <div class="table-responsive"><table class="table table-hover align-middle">
+        <thead><tr><th>@T["field.title"]</th><th>@T["field.dates"]</th><th>@T["stat.members"]</th><th>@T["stat.buses"]</th><th>@T["stat.seats"]</th><th>@T["stat.riders"]</th><th>@T["stat.unassigned"]</th><th>@T["stat.link_opened"]</th><th>@T["field.join_code"]</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var (t, s) in Model.Trips)
+        {
+            <tr>
+                <td class="fw-semibold">@t.Title</td>
+                <td class="small text-nowrap" dir="ltr">@t.StartDate.ToString("yyyy-MM-dd") → @t.EndDate.ToString("yyyy-MM-dd")</td>
+                <td>@s.Members</td><td>@s.Buses</td><td>@s.Seats</td><td>@s.Assigned</td>
+                <td>@if (s.Unassigned > 0) { <span class="badge bg-warning text-dark">@s.Unassigned</span> } else { <span>0</span> }</td>
+                <td>@s.LinkOpened</td>
+                <td>@if (t.JoinCode is null) { <span class="small text-muted">@T["agency.code_pending"]</span> } else { <code>@t.JoinCode</code> }</td>
+                <td><a class="btn btn-sm btn-outline-riflo" href="/agency/trips/@t.Id">@T["common.manage"]</a></td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

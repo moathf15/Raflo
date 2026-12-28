@@ -1,6 +1,10 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
-}
-<h1>@ViewData["Title"]</h1>
-
-<p>Use this page to detail your site's privacy policy.</p>
+@{ ViewData["Title"] = T["privacy.title"]; }
+<h1 class="h3">@T["privacy.title"]</h1>
+<div class="alert alert-warning">@T["privacy.draft_note"]</div>
+<ul class="lh-lg">
+    <li>@T["privacy.p1"]</li>
+    <li>@T["privacy.p2"]</li>
+    <li>@T["privacy.p3"]</li>
+    <li>@T["privacy.p4"]</li>
+    <li>@T["privacy.p5"]</li>
+</ul>

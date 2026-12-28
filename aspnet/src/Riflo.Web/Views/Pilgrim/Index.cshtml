@@ -1,0 +1,55 @@
+@model PilgrimDashboard
+@{ ViewData["Title"] = T["nav.my_page"]; }
+<h1 class="h3 mb-3">@T.F("pilgrim.hello", Model.User.DisplayName)</h1>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <h2 class="h5">@T["pilgrim.my_campaigns"]</h2>
+        @if (Model.Memberships.Count == 0) { <p class="text-muted">@T["pilgrim.no_campaigns"]</p> }
+        @foreach (var m in Model.Memberships)
+        {
+            var t = m.Trip!; var a = t.Agency!;
+            <div class="card mb-3 border-riflo">
+                <div class="card-body">
+                    <div class="small fw-semibold text-riflo">@a.NameAr</div>
+                    <h3 class="h5 mb-1">@t.Title</h3>
+                    <div class="small text-muted mb-2">@T.Date(t.StartDate) — @T.Date(t.EndDate)</div>
+                    @if (!string.IsNullOrWhiteSpace(t.WelcomeMessage)) { <div class="alert alert-success py-2 welcome">@t.WelcomeMessage</div> }
+                    <dl class="row small mb-2">
+                        <dt class="col-sm-4">@T["pilgrim.hotel"]</dt><dd class="col-sm-8"><a href="@MapLinks.GoogleMaps(new LatLng(t.HotelLat, t.HotelLng))" target="_blank" rel="noopener">@t.HotelName</a></dd>
+                        <dt class="col-sm-4">@T["pilgrim.my_bus"]</dt>
+                        <dd class="col-sm-8">@if (m.Bus is null) { <span class="text-muted">@T["pilgrim.no_bus_yet"]</span> } else { <span class="badge bg-riflo fs-6">@m.Bus.Name</span> @if (m.Bus.PlateNumber is not null) { <span class="ms-1" dir="ltr">@m.Bus.PlateNumber</span> } }</dd>
+                    </dl>
+                    <details class="mb-2"><summary>@T["campaign.programme"]</summary><div class="mt-2"><partial name="_Programme" model="(t, Model.Places)" /></div></details>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-riflo btn-sm" href="/me/plans/new?trip=@t.Id">@T["pilgrim.plan_free_time"]</a>
+                        @if (a.GuideWhatsApp is not null) { <a class="btn btn-success btn-sm" href="https://wa.me/@a.GuideWhatsApp" target="_blank" rel="noopener">@T["campaign.talk_to_guide"]</a> }
+                        <a class="btn btn-outline-secondary btn-sm" href="/t/@t.PublicId">@T["pilgrim.campaign_page"]</a>
+                        <form method="post" asp-antiforgery="true" action="/me/leave/@t.Id" class="js-confirm" data-confirm="@T["pilgrim.leave_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["pilgrim.leave"]</button></form>
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="card"><div class="card-body">
+            <h3 class="h6">@T["pilgrim.join_with_code"]</h3>
+            <form method="post" asp-antiforgery="true" action="/me/join" class="d-flex gap-2">
+                <label class="visually-hidden" for="join-code">@T["field.join_code"]</label>
+                <input class="form-control" id="join-code" name="code" placeholder="@T["field.join_code"]" required maxlength="40" dir="auto" />
+                <button class="btn btn-riflo text-nowrap">@T["campaign.join"]</button>
+            </form>
+            <div class="form-text">@T["campaign.code_help"]</div>
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">@T["pilgrim.my_plans"]</h2><a class="btn btn-sm btn-riflo" href="/me/plans/new">@T["pilgrim.new_plan"]</a></div>
+        @if (Model.Plans.Count == 0) { <p class="text-muted mt-2">@T["pilgrim.no_plans"]</p> }
+        <div class="list-group mt-2">
+            @foreach (var p in Model.Plans)
+            {
+                <a class="list-group-item list-group-item-action" href="/me/plans/@p.Id">
+                    <div class="fw-semibold">@p.Title</div>
+                    <div class="small text-muted">@T.Date(p.StartDate) — @T.Date(p.EndDate)</div>
+                </a>
+            }
+        </div>
+    </div>
+</div>
