@@ -3,7 +3,8 @@ using System.Text;
 using Riflo.Core;
 using Riflo.Core.Content;
 
-// Generates db/02_seed.sql (cities, places and their translations) and data/madinah/import-report.txt from the RIFLO
+// Generates tools/sql/02_seed.sql (cities, places and their translations), then Riflo/sql/create-database.sql
+// (tools/sql/01_schema.sql + the seed, one file for a new database) and data/madinah/import-report.txt from the RIFLO
 // database file. Run from the aspnet folder:  dotnet run --project tools/Riflo.SeedGen
 var root = args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
 var r = MadinahImporter.Import(
@@ -42,6 +43,20 @@ foreach (var p in r.Places)
     sb.AppendLine();
 }
 sb.AppendLine("COMMIT TRANSACTION;");
-File.WriteAllText(Path.Combine(root, "db/02_seed.sql"), sb.ToString(), new UTF8Encoding(true));
+File.WriteAllText(Path.Combine(root, "tools/sql/02_seed.sql"), sb.ToString(), new UTF8Encoding(true));
+var full = new StringBuilder();
+full.AppendLine("/* =====================================================================");
+full.AppendLine("   RIFLO - full database: tables + data (for a NEW, EMPTY database)");
+full.AppendLine("   SQL Server 2019 / 2022. One batch: no GO. Safe to run again.");
+full.AppendLine("   1) Create the database once:  CREATE DATABASE Riflo COLLATE Arabic_100_CI_AS;");
+full.AppendLine("   2) Choose the Riflo database, then run this whole file.");
+full.AppendLine("   ===================================================================== */");
+full.AppendLine();
+full.AppendLine(File.ReadAllText(Path.Combine(root, "tools/sql/01_schema.sql")).TrimEnd());
+full.AppendLine();
+full.AppendLine("/* ===================== Data: Madinah places (RIFLO v3.1) ===================== */");
+full.AppendLine();
+full.Append(sb);
+File.WriteAllText(Path.Combine(root, "Riflo/sql/create-database.sql"), full.ToString(), new UTF8Encoding(true));
 File.WriteAllLines(Path.Combine(root, "data/madinah/import-report.txt"), r.Report);
 Console.WriteLine(string.Join("\n", r.Report.Take(1)));

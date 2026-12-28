@@ -10,8 +10,8 @@ public static class TestData
         get
         {
             var d = new DirectoryInfo(AppContext.BaseDirectory);
-            while (d is not null && !File.Exists(Path.Combine(d.FullName, "Riflo.sln"))) d = d.Parent;
-            return d?.FullName ?? throw new InvalidOperationException("Riflo.sln not found");
+            while (d is not null && !Directory.Exists(Path.Combine(d.FullName, "data", "madinah"))) d = d.Parent;
+            return d?.FullName ?? throw new InvalidOperationException("data/madinah not found");
         }
     }
 

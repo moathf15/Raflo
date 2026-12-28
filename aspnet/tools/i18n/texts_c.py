@@ -134,4 +134,9 @@ T = {
 "csv.name": ("الاسم", "Name", "نام", "Nama"),
 "csv.username": ("اسم المستخدم", "User name", "یوزر نیم", "Nama pengguna"),
 "csv.joined": ("تاريخ الانضمام", "Joined", "شمولیت کی تاریخ", "Tanggal bergabung"),
+"setup.title": ("إنشاء حساب المدير", "Create the admin account", "ایڈمن اکاؤنٹ بنائیں", "Buat akun admin"),
+"setup.intro": ("لا يوجد مدير بعد. أنشئ حساب المدير الأول — تظهر هذه الصفحة على هذا الجهاز فقط، ومرة واحدة.", "There is no admin yet. Create the first admin account — this page shows on this computer only, and only once.", "ابھی کوئی ایڈمن نہیں۔ پہلا ایڈمن اکاؤنٹ بنائیں — یہ صفحہ صرف اسی کمپیوٹر پر اور صرف ایک بار دکھتا ہے۔", "Belum ada admin. Buat akun admin pertama — halaman ini hanya tampil di komputer ini, dan hanya sekali."),
+"setup.submit": ("إنشاء المدير", "Create admin", "ایڈمن بنائیں", "Buat admin"),
+"msg.admin_created": ("أُنشئ حساب المدير وسجّلت دخولك.", "The admin account was created and you are signed in.", "ایڈمن اکاؤنٹ بن گیا اور آپ سائن ان ہیں۔", "Akun admin dibuat dan Anda sudah masuk."),
+"err.save": ("تعذّر الحفظ.", "Could not save.", "محفوظ نہ ہو سکا۔", "Tidak dapat menyimpan."),
 }

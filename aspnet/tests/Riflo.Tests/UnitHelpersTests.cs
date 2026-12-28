@@ -1,5 +1,5 @@
 using Riflo.Core;
-using Riflo.Web.Services;
+using Riflo.Api.Services;
 using Xunit;
 
 namespace Riflo.Tests;
@@ -59,5 +59,5 @@ public class UnitHelpersTests
         Assert.Equal("1234AB", RegistryLicenseVerifier.Normalize(RegistryLicenseVerifier.ToAsciiDigits(" ١٢٣٤-ab ")));
 
     [Fact]
-    public void Csv_cells_cannot_start_a_formula() => Assert.Equal("\"'=HYPERLINK(1)\"", Riflo.Web.Controllers.Csv.Cell("=HYPERLINK(1)"));
+    public void Csv_cells_cannot_start_a_formula() => Assert.Equal("\"'=HYPERLINK(1)\"", Riflo.Api.Controllers.Csv.Cell("=HYPERLINK(1)"));
 }

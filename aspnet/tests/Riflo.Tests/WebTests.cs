@@ -23,6 +23,8 @@ public class WebTests(SqlFixture db)
         return await c.PostAsync(postUrl, new FormUrlEncodedContent(form));
     }
 
+    private static StringContent JsonContent(object o) => new(JsonSerializer.Serialize(o), System.Text.Encoding.UTF8, "application/json");
+
     private static string U(string p) => p + Guid.NewGuid().ToString("N")[..6];
 
     private async Task<HttpClient> RegisterAsync(string kind, string userName, string? license = null, string? nameEn = null)
@@ -51,7 +53,7 @@ public class WebTests(SqlFixture db)
     public async Task Every_public_page_answers()
     {
         var c = Client();
-        foreach (var url in new[] { "/", "/account/login", "/account/register", "/account/register?kind=Agency", "/privacy", "/api/places?lang=ur" })
+        foreach (var url in new[] { "/", "/account/login", "/account/register", "/account/register?kind=Agency", "/privacy", "/api/Places?lang=ur", "/api/Places/Catalogue" })
             Assert.Equal(HttpStatusCode.OK, (await c.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/t/doesnotexist000000000000")).StatusCode);
     }
@@ -62,7 +64,7 @@ public class WebTests(SqlFixture db)
         var name = U("taken");
         await RegisterAsync("Pilgrim", name);
         var c = Client();
-        async Task<JsonElement> Check(string n) => JsonDocument.Parse(await c.GetStringAsync("/api/accounts/username-available?userName=" + Uri.EscapeDataString(n))).RootElement;
+        async Task<JsonElement> Check(string n) => JsonDocument.Parse(await c.GetStringAsync("/api/Auth/UsernameAvailable?userName=" + Uri.EscapeDataString(n))).RootElement;
         Assert.False((await Check(name.ToUpperInvariant())).GetProperty("available").GetBoolean());
         Assert.True((await Check(U("free"))).GetProperty("available").GetBoolean());
         Assert.Equal("invalid", (await Check("x")).GetProperty("reason").GetString());
@@ -76,14 +78,14 @@ public class WebTests(SqlFixture db)
         db.Scalar("INSERT INTO dbo.LicensedCompanies (LicenseNumber, NameAr, Kind) VALUES (@n, N'شركة مرخصة', N'umrah')", ("@n", number));
         var c = Client();
         var arabicDigits = string.Concat(number.Select(ch => (char)('٠' + (ch - '0'))));
-        var check = JsonDocument.Parse(await c.GetStringAsync("/api/licenses/check?number=" + Uri.EscapeDataString(arabicDigits))).RootElement;
+        var check = JsonDocument.Parse(await c.GetStringAsync("/api/Licenses/Check?number=" + Uri.EscapeDataString(arabicDigits))).RootElement;
         Assert.True(check.GetProperty("found").GetBoolean());
         Assert.False(check.GetProperty("alreadyRegistered").GetBoolean());
 
         var user = U("verified");
         await RegisterAsync("Agency", user, number);
         Assert.Equal("Verified", db.Scalar("SELECT a.LicenseStatus FROM dbo.Agencies a JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @u", ("@u", user)));
-        check = JsonDocument.Parse(await c.GetStringAsync("/api/licenses/check?number=" + number)).RootElement;
+        check = JsonDocument.Parse(await c.GetStringAsync("/api/Licenses/Check?number=" + number)).RootElement;
         Assert.True(check.GetProperty("alreadyRegistered").GetBoolean());
 
         var other = U("pending");
@@ -103,14 +105,28 @@ public class WebTests(SqlFixture db)
     public async Task Roles_keep_each_area_closed()
     {
         var anon = Client();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/agency/summary")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/Agency/Summary")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await anon.GetAsync("/admin")).StatusCode);
-        var pilgrim = await RegisterAsync("Pilgrim", U("p"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await pilgrim.GetAsync("/api/agency/summary")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await pilgrim.GetAsync("/api/admin/stats")).StatusCode);
+        var name = U("p");
+        var pilgrim = await RegisterAsync("Pilgrim", name);
+        // the site's cookie never opens the API (no cross-site requests with the visitor's cookie)
+        Assert.Equal(HttpStatusCode.Unauthorized, (await pilgrim.GetAsync("/api/Agency/Summary")).StatusCode);
+        // a token from api/Auth/Login does, within its role
+        var login = await Client().PostAsync("/api/Auth/Login", JsonContent(new { userName = name, password = "Secret123" }));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement.GetProperty("token").GetString();
+        var api = Client();
+        api.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/api/Pilgrim/Dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/Agency/Summary")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/Admin/Stats")).StatusCode);
         var r = await pilgrim.GetAsync("/agency");
         Assert.Contains("/account/denied", r.Headers.Location!.ToString());
         Assert.Equal(HttpStatusCode.OK, (await pilgrim.GetAsync("/me")).StatusCode);
+        // signing out ends every session of the account: the token and the site's cookie stop working
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync("/api/Auth/Logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.GetAsync("/api/Pilgrim/Dashboard")).StatusCode);
+        Assert.Contains("/account/login", (await pilgrim.GetAsync("/me")).Headers.Location!.ToString());
     }
 
     [SqlFact]
@@ -129,6 +145,7 @@ public class WebTests(SqlFixture db)
         var tripId = int.Parse(tripPath.Split('/').Last());
 
         var intruder = await RegisterAsync("Agency", U("bad"), "33" + Random.Shared.Next(10000000, 99999999));
+        Assert.StartsWith("/agency/trips/", tripPath);
         Assert.Equal(HttpStatusCode.NotFound, (await intruder.GetAsync(tripPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await intruder.GetAsync(tripPath + "/riders.csv")).StatusCode);
         var del = await PostAsync(intruder, "/agency", tripPath + "/delete", new());
@@ -169,7 +186,7 @@ public class WebTests(SqlFixture db)
         var id = int.Parse(r.Headers.Location!.ToString().Split('/').Last());
         var publicId = (string)db.Scalar("SELECT PublicId FROM dbo.AgencyTrips WHERE Id = @id", ("@id", id))!;
         Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/t/" + publicId)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/campaigns/" + publicId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/Campaigns/" + publicId)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/t/" + publicId)).StatusCode);
     }
 

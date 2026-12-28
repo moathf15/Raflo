@@ -1,0 +1,15 @@
+@model SetupInput
+@{ ViewData["Title"] = T["setup.title"]; }
+<div class="row justify-content-center"><div class="col-md-6 col-lg-5">
+<div class="card shadow-sm"><div class="card-body p-4">
+    <h1 class="h4 mb-2">@T["setup.title"]</h1>
+    <p class="text-muted small">@T["setup.intro"]</p>
+    <partial name="_Errors" />
+    <form method="post" asp-antiforgery="true" action="/account/setup">
+        <div class="mb-3"><label class="form-label" for="UserName">@T["field.username"]</label><input class="form-control" id="UserName" name="UserName" value="@Model.UserName" autocomplete="username" dir="ltr" required /></div>
+        <div class="mb-3"><label class="form-label" for="Password">@T["field.password"]</label><input class="form-control" id="Password" name="Password" type="password" autocomplete="new-password" dir="ltr" required /></div>
+        <div class="mb-3"><label class="form-label" for="ConfirmPassword">@T["field.confirm_password"]</label><input class="form-control" id="ConfirmPassword" name="ConfirmPassword" type="password" autocomplete="new-password" dir="ltr" required /></div>
+        <button class="btn btn-riflo w-100">@T["setup.submit"]</button>
+    </form>
+</div></div>
+</div></div>

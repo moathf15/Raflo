@@ -1,4 +1,4 @@
-"""Builds src/Riflo.Web/Resources/i18n/{ar,en,ur,id}.json from the tables. Run: python3 tools/i18n/build.py"""
+"""Builds Riflo/Resources/i18n/{ar,en,ur,id}.json from the tables. Run: python3 tools/i18n/build.py"""
 import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
@@ -11,7 +11,7 @@ for part in (A, B, C):
         assert k not in all_, f"duplicate {k}"
         assert len(v) == 4 and all(isinstance(x, str) and x for x in v), k
         all_[k] = v
-out = os.path.join(here, "..", "..", "src", "Riflo.Web", "Resources", "i18n")
+out = os.path.join(here, "..", "..", "Riflo", "Resources", "i18n")
 os.makedirs(out, exist_ok=True)
 for i, lang in enumerate(["ar", "en", "ur", "id"]):
     with open(os.path.join(out, f"{lang}.json"), "w", encoding="utf-8") as f:

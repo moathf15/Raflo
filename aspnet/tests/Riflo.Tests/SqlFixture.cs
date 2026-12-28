@@ -1,6 +1,9 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Riflo.Services;
 using Microsoft.Data.SqlClient;
 using Xunit;
 
@@ -13,8 +16,8 @@ public sealed class SqlFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// A fresh database built from db/01_schema.sql and db/02_seed.sql — each file sent as ONE batch (they have no GO),
-/// twice, to prove they run as-is and are safe to re-run — and the web app on top of it.
+/// A fresh database built from Riflo/sql/create-database.sql — sent as ONE batch (it has no GO), twice, to prove it runs
+/// as-is and is safe to re-run — and the site on top of it. The site's calls to its own API go to the test server.
 /// </summary>
 public sealed class SqlFixture : IDisposable
 {
@@ -33,18 +36,21 @@ public sealed class SqlFixture : IDisposable
             new SqlCommand($"CREATE DATABASE [{_db}] COLLATE Arabic_100_CI_AS", c).ExecuteNonQuery();
         }
         Connection = new SqlConnectionStringBuilder(_server) { InitialCatalog = _db }.ConnectionString;
-        foreach (var file in new[] { "01_schema.sql", "02_seed.sql", "01_schema.sql", "02_seed.sql" }) RunScript(file);
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        RunScript(); RunScript();
+        WebApplicationFactory<Program>? factory = null;
+        factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
             // UseSetting reaches the configuration before Program reads the connection string.
-            b.UseSetting("ConnectionStrings:Riflo", Connection);
+            b.UseSetting("ConnectionStrings:DefaultConnection", Connection);
+            b.ConfigureTestServices(s => s.AddHttpClient(RifloApi.ClientName).ConfigurePrimaryHttpMessageHandler(() => factory!.Server.CreateHandler()));
         });
+        Factory = factory;
     }
 
-    public void RunScript(string file)
+    public void RunScript()
     {
-        var sql = File.ReadAllText(Path.Combine(TestData.Root, "db", file));
+        var sql = File.ReadAllText(Path.Combine(TestData.Root, "Riflo", "sql", "create-database.sql"));
         Assert.DoesNotMatch(new Regex(@"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase), sql);
         using var c = new SqlConnection(Connection);
         c.Open();

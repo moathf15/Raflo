@@ -1,0 +1,214 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Riflo.Api.Data;
+using Riflo.Api.Models;
+using Riflo.Api.Services;
+using Riflo.Core;
+using Riflo.Core.Planning;
+using Riflo.Models;
+
+namespace Riflo.Api.Controllers
+{
+    public sealed record StopRequest(int Day, int Position, string? Op, int? ToDay);
+    public sealed record AddStopRequest(string? PlaceId, int? Day);
+
+    /// <summary>The new-plan form: the filled form and the campaigns the pilgrim has joined.</summary>
+    public sealed class NewPlanForm
+    {
+        public required PlanInput Input { get; init; }
+        public required List<AgencyTrip> Campaigns { get; init; }
+    }
+
+    // The pilgrim (a person): campaigns joined with a code, and their own plans
+    // URL: api/Pilgrim
+    [Route("api/[controller]"), Authorize(Roles = Roles.Pilgrim)]
+    public class PilgrimController(ApplicationDbContext db, CatalogueService catalogue, PlanService plans) : ApiBase
+    {
+        // GET api/Pilgrim/Dashboard
+        [HttpGet("Dashboard")]
+        public async Task<PilgrimDashboard> Dashboard()
+        {
+            var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == UserId);
+            var memberships = await db.TripMembers.AsNoTracking().Where(m => m.UserId == UserId && m.Status == "Active")
+                .Include(m => m.Bus).Include(m => m.Trip!).ThenInclude(t => t.Agency)
+                .Include(m => m.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.Places)
+                .Include(m => m.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.CustomPlaces)
+                .AsSplitQuery().OrderByDescending(m => m.Trip!.StartDate).ToListAsync();
+            foreach (var m in memberships) m.Trip!.JoinCode = null;
+            var myPlans = await db.PilgrimPlans.AsNoTracking().Where(p => p.UserId == UserId).OrderByDescending(p => p.UpdatedAt).ToListAsync();
+            return new PilgrimDashboard { User = user, Memberships = memberships, Plans = myPlans, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id) };
+        }
+
+        // POST api/Pilgrim/Join   body: { code }   (the same code as on the campaign page)
+        [HttpPost("Join"), EnableRateLimiting("auth")]
+        public async Task<IActionResult> Join([FromBody] CodeRequest r)
+        {
+            string c = Codes.NormalizeJoinCode(r.Code);
+            var trip = c.Length == 0 ? null : await db.AgencyTrips.Include(t => t.Agency).FirstOrDefaultAsync(t => t.JoinCode == c && t.Agency!.LicenseStatus == LicenseStatuses.Verified);
+            if (trip is null) return Fail("err.bad_code");
+            await AddMemberAsync(db, trip, UserId);
+            return Done("msg.joined");
+        }
+
+        public static async Task AddMemberAsync(ApplicationDbContext db, AgencyTrip trip, int userId)
+        {
+            var existing = await db.TripMembers.FirstOrDefaultAsync(m => m.TripId == trip.Id && m.UserId == userId);
+            if (existing is null) db.TripMembers.Add(new TripMember { TripId = trip.Id, UserId = userId });
+            else if (existing.Status != "Active") { existing.Status = "Active"; existing.BusId = null; existing.JoinedAt = DateTime.UtcNow; }
+            else return;
+            Stats.Count(db, trip.Id, "joined");
+            await db.SaveChangesAsync();
+        }
+
+        // POST api/Pilgrim/Leave/{tripId}
+        [HttpPost("Leave/{tripId:int}")]
+        public async Task<IActionResult> Leave(int tripId)
+        {
+            var m = await db.TripMembers.FirstOrDefaultAsync(x => x.TripId == tripId && x.UserId == UserId && x.Status == "Active");
+            if (m is null) return NotFound();
+            m.Status = "Removed"; m.BusId = null;
+            await db.SaveChangesAsync();
+            return Done("msg.left");
+        }
+
+        // GET api/Pilgrim/Plans/New?trip=5
+        [HttpGet("Plans/New")]
+        public async Task<NewPlanForm> NewPlan([FromQuery] int? trip)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+            var input = new PlanInput { StartDate = today, EndDate = today.AddDays(2) };
+            var campaign = trip is int id ? await MyCampaignAsync(id) : null;
+            if (campaign is not null) { input.AgencyTripId = campaign.Id; input.StartDate = campaign.StartDate; input.EndDate = campaign.EndDate; input.Title = campaign.Title; }
+            return new NewPlanForm { Input = input, Campaigns = await MyCampaignsAsync() };
+        }
+
+        // POST api/Pilgrim/Plans   body: PlanInput   → { data: id }
+        [HttpPost("Plans")]
+        public async Task<IActionResult> CreatePlan([FromBody] PlanInput input)
+        {
+            var errors = new Dictionary<string, string>();
+            var campaign = input.AgencyTripId is int id ? await MyCampaignAsync(id) : null;
+            if (input.AgencyTripId is not null && campaign is null) errors[nameof(input.AgencyTripId)] = "err.not_member";
+            if (input.EndDate < input.StartDate || input.EndDate.DayNumber - input.StartDate.DayNumber >= Planner.MaxDays) errors[nameof(input.EndDate)] = "err.plan_dates";
+            var interests = (input.Interests ?? new()).Where(Categories.All.Contains).Distinct().ToList();
+            if (interests.Count == 0) errors[nameof(input.Interests)] = "err.interests";
+            if (input.Travellers is < 1 or > 20) errors[nameof(input.Travellers)] = "err.travellers";
+            int? rs = Minutes(input.RawdahStart), re = Minutes(input.RawdahEnd);
+            bool rawdah = input.RawdahDate is not null && rs is not null && re is not null;
+            if (rawdah && (re <= rs || input.RawdahDate < input.StartDate || input.RawdahDate > input.EndDate)) errors[nameof(input.RawdahDate)] = "err.rawdah";
+            if (errors.Count > 0) return FormErrors(errors);
+            string title = (input.Title ?? "").Trim();
+            var plan = new PilgrimPlan
+            {
+                UserId = UserId, AgencyTripId = campaign?.Id, Title = title.Length == 0 ? T["plan.default_title"] : title[..Math.Min(120, title.Length)],
+                StartDate = input.StartDate, EndDate = input.EndDate, Travellers = input.Travellers, Interests = string.Join(",", interests), RelaxedPace = input.RelaxedPace,
+                Transport = input.Transport is "walk" or "taxi" ? input.Transport : "auto", StartAfterFajr = input.StartAfterFajr,
+                RestAfterDhuhr = input.RestAfterDhuhr is >= 30 and <= 240 ? input.RestAfterDhuhr : null,
+                FirstDayStart = Minutes(input.FirstDayStart), LastDayEnd = Minutes(input.LastDayEnd),
+                StartLat = campaign?.HotelLat, StartLng = campaign?.HotelLng, StartLabel = campaign?.HotelName,
+                RawdahDate = rawdah ? input.RawdahDate : null, RawdahStart = rawdah ? rs : null, RawdahEnd = rawdah ? re : null
+            };
+            db.PilgrimPlans.Add(plan);
+            await db.SaveChangesAsync();
+            await plans.GenerateAsync(plan);
+            if (campaign is not null) { Stats.Count(db, campaign.Id, "plan_created"); await db.SaveChangesAsync(); }
+            return Done(null, plan.Id);
+        }
+
+        // GET api/Pilgrim/Plans/{id}   → the plan laid out day by day
+        [HttpGet("Plans/{id:int}")]
+        public async Task<IActionResult> Plan(int id)
+        {
+            var plan = await db.PilgrimPlans.AsNoTracking().Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            if (plan is null) return NotFound();
+            var (prefs, days, byId, unscheduled) = await plans.LayoutAsync(plan);
+            return Ok(new PlanPage { Plan = plan, Prefs = prefs, Days = days, ById = byId, Unscheduled = unscheduled });
+        }
+
+        // POST api/Pilgrim/Plans/{id}/Regenerate
+        [HttpPost("Plans/{id:int}/Regenerate")]
+        public async Task<IActionResult> Regenerate(int id)
+        {
+            var plan = await db.PilgrimPlans.FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            if (plan is null) return NotFound();
+            await plans.GenerateAsync(plan);
+            return Done("msg.plan_regenerated");
+        }
+
+        // POST api/Pilgrim/Plans/{id}/Stop   body: { day, position, op: remove | up | down | move, toDay }
+        [HttpPost("Plans/{id:int}/Stop")]
+        public async Task<IActionResult> EditStop(int id, [FromBody] StopRequest r)
+        {
+            var plan = await db.PilgrimPlans.Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            if (plan is null) return NotFound();
+            int dayCount = Planner.TripDates(plan.StartDate, plan.EndDate).Count;
+            var lists = Enumerable.Range(0, dayCount).Select(d => plan.Stops.Where(s => s.DayIndex == d).OrderBy(s => s.Position).Select(s => s.PlaceId).ToList()).ToList();
+            int day = r.Day, position = r.Position;
+            if (day < 0 || day >= dayCount || position < 0 || position >= lists[day].Count) return Done();
+            string placeId = lists[day][position];
+            switch (r.Op)
+            {
+                case "remove": lists[day].RemoveAt(position); break;
+                case "up" when position > 0: (lists[day][position - 1], lists[day][position]) = (lists[day][position], lists[day][position - 1]); break;
+                case "down" when position < lists[day].Count - 1: (lists[day][position + 1], lists[day][position]) = (lists[day][position], lists[day][position + 1]); break;
+                case "move" when r.ToDay is int td && td >= 0 && td < dayCount && td != day: lists[day].RemoveAt(position); lists[td].Add(placeId); break;
+            }
+            await SaveStopsAsync(plan, lists);
+            return Done();
+        }
+
+        // POST api/Pilgrim/Plans/{id}/Add   body: { placeId, day }   → the day where it fits best (or the day asked)
+        [HttpPost("Plans/{id:int}/Add")]
+        public async Task<IActionResult> AddStop(int id, [FromBody] AddStopRequest r)
+        {
+            var plan = await db.PilgrimPlans.Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            if (plan is null) return NotFound();
+            var (prefs, days, byId, _) = await plans.LayoutAsync(plan);
+            if (r.PlaceId is null || !byId.TryGetValue(r.PlaceId, out var place) || place.Status != "published") return Fail("err.no_room");
+            var dates = days.Select(d => d.Date).ToList();
+            var lists = days.Select((d, i) => (IReadOnlyList<string>)plan.Stops.Where(s => s.DayIndex == i).OrderBy(s => s.Position).Select(s => s.PlaceId).ToList()).ToList();
+            (int DayIndex, List<string> PlaceIds)? fit = null;
+            if (r.Day is int di && di >= 0 && di < dates.Count && Planner.BestInsertion(place, lists[di], dates[di], byId, prefs, PlanService.Prayers(dates[di])) is { } f) fit = (di, f.PlaceIds);
+            fit ??= Planner.SuggestDay(place, lists, dates, byId, prefs, PlanService.Prayers);
+            if (fit is null) return Fail("err.no_room");
+            var next = lists.Select(l => l.ToList()).ToList();
+            next[fit.Value.DayIndex] = fit.Value.PlaceIds;
+            await SaveStopsAsync(plan, next);
+            return Done("msg.place_added");
+        }
+
+        // POST api/Pilgrim/Plans/{id}/Delete
+        [HttpPost("Plans/{id:int}/Delete")]
+        public async Task<IActionResult> DeletePlan(int id)
+        {
+            var plan = await db.PilgrimPlans.FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            if (plan is null) return NotFound();
+            db.PilgrimPlans.Remove(plan);
+            await db.SaveChangesAsync();
+            return Done("msg.plan_deleted");
+        }
+
+        private async Task SaveStopsAsync(PilgrimPlan plan, List<List<string>> lists)
+        {
+            db.PlanStops.RemoveRange(plan.Stops);
+            await db.SaveChangesAsync();
+            for (int d = 0; d < lists.Count; d++)
+                for (int i = 0; i < lists[d].Count; i++)
+                    db.PlanStops.Add(new PlanStop { PlanId = plan.Id, DayIndex = d, Position = i, PlaceId = lists[d][i] });
+            plan.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
+
+        private Task<AgencyTrip?> MyCampaignAsync(int tripId) =>
+            db.AgencyTrips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId && t.Members.Any(m => m.UserId == UserId && m.Status == "Active"));
+
+        private async Task<List<AgencyTrip>> MyCampaignsAsync()
+        {
+            var list = await db.TripMembers.AsNoTracking().Where(m => m.UserId == UserId && m.Status == "Active").Select(m => m.Trip!).ToListAsync();
+            foreach (var t in list) t.JoinCode = null;
+            return list;
+        }
+    }
+}

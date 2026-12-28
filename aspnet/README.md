@@ -1,4 +1,4 @@
-# ريفلو — نسخة ASP.NET (MVC + API) مع SQL Server
+# ريفلو — ASP.NET Core 10 (MVC + API) مع SQL Server
 
 تطبيق واحد فيه صفحات MVC وواجهات API:
 - **المعتمر (شخص):** يسجّل، ويكتب رمز حملته فينضم ويرى رسالة الترحيب والبرنامج وباصه وزر «كلّم المرشد»، ويصنع جدولًا حول الصلوات وبرنامج الحملة.
@@ -6,60 +6,45 @@
 - **الإدارة:** توثّق التراخيص، وتصنع رمز الانضمام باسم الحملة مع رسالة ترحيب، وتدير سجل الشركات المرخّصة والمستخدمين والأماكن، وتصدّر CSV.
 - أربع لغات: العربية والإنجليزية والأردية والإندونيسية (يمين-يسار تلقائي).
 
-## المتطلبات
-- .NET 8 SDK
-- SQL Server 2019 أو 2022 (أو Express / LocalDB)
-
-## قاعدة البيانات (بدون GO)
-نفّذ الملفات بالترتيب في SSMS أو Azure Data Studio أو sqlcmd. كل ملف دفعة واحدة، ويمكن إعادة تنفيذه بأمان:
-
-| الملف | يُنفّذ على | ماذا يفعل |
-|---|---|---|
-| `db/00_create_database.sql` | `master` | ينشئ قاعدة `Riflo` بترتيب عربي |
-| `db/01_schema.sql` | `Riflo` | الجداول الخمسة عشر والقيود والفهارس |
-| `db/02_seed.sql` | `Riflo` | المدينة و42 مكانًا (35 منشورًا) و126 ترجمة من ملف RIFLO v3.1 |
-
-بـ sqlcmd:
-```bash
-sqlcmd -S localhost -E -i db/00_create_database.sql
-sqlcmd -S localhost -E -d Riflo -f 65001 -i db/01_schema.sql
-sqlcmd -S localhost -E -d Riflo -f 65001 -i db/02_seed.sql
+## البنية (مثل مشروع MULTI-PHONES)
 ```
-
-جدول `LicensedCompanies` يبدأ فارغًا عمدًا: أضِف الشركات من قوائم وزارة الحج والعمرة المنشورة (صفحة «سجل التراخيص» في لوحة الإدارة، أو استيراد CSV بالأعمدة `license_number,name_ar,name_en,kind,source`).
+Riflo/                       ← المشروع الذي تفتحه في Visual Studio (Riflo.slnx)
+  Api/Controllers            ← الـ API تحت /api (Auth, Licenses, Places, Campaigns, Plans, Pilgrim, Agency, Admin)
+  Api/Models                 ← الجداول
+  Api/Data                   ← ApplicationDbContext
+  Api/Services               ← المخطط، مواقيت الصلاة، الترخيص، رموز الانضمام، JWT
+  Controllers                ← صفحات MVC: لا تفتح قاعدة البيانات، تطلب كل شيء من الـ API
+  Models, Views, wwwroot, Resources/i18n
+  sql/create-database.sql    ← كل الجداول والبيانات في ملف واحد بدون GO
+  README-Visual-Studio.txt, SECURITY-SETUP.md
+tests/Riflo.Tests            ← اختبارات الوحدة والتكامل على SQL Server
+tools/                       ← مولّد البيانات (SeedGen)، مصادر SQL، نصوص اللغات
+data/madinah                 ← ملف RIFLO v3.1 والترجمات
+Riflo.dev.slnx               ← المشروع + الاختبارات + الأدوات
+```
 
 ## التشغيل
-عدّل `ConnectionStrings:Riflo` في `src/Riflo.Web/appsettings.json` إن لزم، ثم أنشئ حساب المدير الأول عبر متغيرات بيئة (لا تكتب كلمة المرور في ملف):
+الخطوات في `Riflo/README-Visual-Studio.txt`:
+1. `CREATE DATABASE Riflo COLLATE Arabic_100_CI_AS;` ثم نفّذ `Riflo/sql/create-database.sql` على قاعدة Riflo.
+2. افتح `Riflo/Riflo.slnx`، وعدّل `DefaultConnection` في `appsettings.json`، ثم اضغط F5.
+3. أول فتح يعرض صفحة «إنشاء حساب المدير» (على نفس الجهاز ومرة واحدة).
+4. `/swagger` يعرض كل الـ API (POST api/Auth/Login ثم Authorize).
 
-```bash
-export Bootstrap__AdminUserName=riflo.admin
-export Bootstrap__AdminPassword='اختر-كلمة-قوية-فيها-رقم1'
-dotnet run --project src/Riflo.Web
-```
-في Windows PowerShell: `$env:Bootstrap__AdminPassword='...'`.
-يُنشأ المدير عند أول تشغيل فقط إن لم يوجد مدير. للإنتاج اضبط أيضًا `DataProtection__KeysPath` لمجلد دائم حتى لا تُسجَّل خروج الجلسات بعد كل نشر.
-
-## الواجهات (API)
-| الطريقة | المسار | الوصف |
-|---|---|---|
-| GET | `/api/accounts/username-available?userName=` | هل اسم المستخدم متاح |
-| GET | `/api/accounts/me` | المستخدم الحالي |
-| GET | `/api/licenses/check?number=` | هل الترخيص في السجل، وهل سُجّل بحساب |
-| GET | `/api/places?lang=` | الأماكن المنشورة بلغة |
-| GET | `/api/campaigns/{publicId}` | برنامج حملة موثّقة (بلا بيانات أعضاء) |
-| POST | `/api/plans/preview` | جدول تجريبي بلا حفظ |
-| GET | `/api/agency/summary` | أرقام الحملة (للحملة) |
-| GET | `/api/admin/stats` | إحصاءات عامة (للمدير) |
+## الدخول
+- الموقع: كوكي آمن يحفظ رمز الـ API.
+- الـ API: رمز JWT فقط (Authorization: Bearer)، ولا يقبل كوكي الموقع.
+- تسجيل الخروج أو تغيير كلمة المرور أو إيقاف الحساب يبطل كل الرموز القديمة فورًا.
 
 ## الاختبارات
 ```bash
-dotnet test
+dotnet test Riflo.dev.slnx
 ```
-اختبارات التكامل تعمل عند ضبط `RIFLO_TEST_SQL` (اتصال بخادم SQL يسمح بإنشاء قاعدة): تنشئ قاعدة مؤقتة من ملفات SQL نفسها، تختبر الأدوار والعزل بين الحملات والانضمام بالرمز، ثم تحذفها.
+اختبارات التكامل تعمل عند ضبط `RIFLO_TEST_SQL` (اتصال بخادم يسمح بإنشاء قاعدة): تنشئ قاعدة مؤقتة من `create-database.sql` نفسه مرتين، تختبر الأدوار والعزل والانضمام والجدول عبر الموقع والـ API، ثم تحذفها.
+اختبار المتصفح الكامل: `tests/e2e-flow.js` (Playwright).
 
 ## إعادة توليد البيانات والترجمات
-- الأماكن: `dotnet run --project tools/Riflo.SeedGen` يعيد كتابة `db/02_seed.sql` من `data/madinah`.
-- نصوص الواجهة: `python3 tools/i18n/build.py` يعيد كتابة `src/Riflo.Web/Resources/i18n/*.json`.
+- `dotnet run --project tools/Riflo.SeedGen` يعيد كتابة `tools/sql/02_seed.sql` و`Riflo/sql/create-database.sql` من `data/madinah`.
+- `python3 tools/i18n/build.py` يعيد كتابة `Riflo/Resources/i18n/*.json`.
 
 ## ملاحظات
 - لا توجد واجهة حكومية عامة للتحقق من تراخيص شركات العمرة؛ التحقق التلقائي يطابق سجل `LicensedCompanies`، والباقي يراجعه المدير. الواجهة `ILicenseVerifier` قابلة للاستبدال إن فُتحت واجهة رسمية.

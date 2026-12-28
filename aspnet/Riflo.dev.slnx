@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Riflo/Riflo.csproj" />
+  <Project Path="tests/Riflo.Tests/Riflo.Tests.csproj" />
+  <Project Path="tools/Riflo.SeedGen/Riflo.SeedGen.csproj" />
+</Solution>
