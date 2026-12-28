@@ -20,7 +20,7 @@ public static class Bootstrap
         if (await db.Users.AnyAsync(u => u.Role == Roles.Admin)) return;
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
         {
-            logger.LogWarning("No admin account yet: set Bootstrap__AdminUserName and Bootstrap__AdminPassword to create one at start-up.");
+            logger.LogWarning("No admin account yet: open the site on this machine to create it (or set Bootstrap__AdminUserName and Bootstrap__AdminPassword).");
             return;
         }
         if (!AccountRules.ValidUserName(userName) || !AccountRules.ValidPassword(password))

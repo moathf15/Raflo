@@ -24,6 +24,7 @@
     <Content Update="Resources\i18n\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- the SQL scripts and the source data are for the database, not for the site -->
     <None Include="sql\**" />
+    <EmbeddedResource Include="sql\create-database.sql" LogicalName="Riflo.sql.create-database.sql" />
   </ItemGroup>
 
 </Project>

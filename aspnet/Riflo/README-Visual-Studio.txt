@@ -16,10 +16,12 @@ RIFLO — MVC + API in one ASP.NET Core project (.NET 10)
 
 التشغيل في Visual Studio 2022 (17.14 أو أحدث) أو Visual Studio 2026
 -------------------------------------------------------------------
-1) قاعدة البيانات (SSMS):
-   - New Query:   CREATE DATABASE Riflo COLLATE Arabic_100_CI_AS;
-   - اختر قاعدة Riflo من القائمة، افتح sql/create-database.sql واضغط Execute.
-     (يمكن تنفيذه مرة ثانية بأمان، ويضيف الأعمدة الجديدة لقاعدة قديمة.)
+1) قاعدة البيانات: تلقائية.
+   أول ما تشغّل البرنامج ينشئ قاعدة Riflo وكل الجداول وأماكن المدينة بنفسه (إذا كانت ناقصة).
+   - إن ظهر خطأ صلاحيات: حسابك في SQL Server لا يسمح بإنشاء قاعدة. عندها أنشئها يدويًا في SSMS:
+       CREATE DATABASE Riflo COLLATE Arabic_100_CI_AS;
+     ثم اختر قاعدة Riflo من القائمة (وليس master) وشغّل sql/create-database.sql.
+   - لإيقاف الإنشاء التلقائي: "Database": { "AutoSetup": false } في appsettings.json.
 
 2) افتح Riflo.slnx في Visual Studio.
 

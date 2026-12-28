@@ -231,6 +231,9 @@ app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Inde
 
 if (!app.Environment.IsEnvironment("Testing"))
 {
+    // first run: creates the database and its tables when they are missing (Database:AutoSetup = false turns it off)
+    if (app.Configuration.GetValue("Database:AutoSetup", true))
+        await DatabaseSetup.EnsureAsync(connectionString, app.Logger);
     await Bootstrap.EnsureAdminAsync(app.Services, app.Configuration, app.Logger);
 }
 
