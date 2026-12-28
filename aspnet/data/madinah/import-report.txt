@@ -1,0 +1,15 @@
+42 places: 35 published
+review  al-mustadhall-orchard-athq-well                  cost
+review  prince-mohammed-bin-salman-global-center-for-arabic-calligra hours, cost
+review  hejaz-railway                                    hours, cost, under maintenance
+review  arabesque-restaurant                             hours, cost
+review  makan-ewan                                       hours
+review  jumuah-mosque                                    hours (added: wikidata.org (Q14921963)، Wikipedia)
+review  ijabah-mosque                                    hours (added: wikidata.org (Q12242695)، Wikipedia)
+skipped kiffa-coffee-shop-and-roastery                   no usable coordinates (Not_Verified_Do_Not_Navigate_By_Coordinates) — كيفا للقهوة والمحمصة
+skipped tone-coffee                                      no usable coordinates (Not_Verified_Do_Not_NAVIGATE_BY_COORDINATES) — تون كوفي (نغمة البن)
+skipped pump-cafe                                        no usable coordinates (Not_Verified_Do_Not_Navigate_BY_COORDINATES) — بَمب كافيه
+skipped leet-cafe-al-khalidiyyah                         no usable coordinates (Not_Verified_Do_Not_NAVIGATE_BY_COORDINATES) — ليت كافيه - الخالدية
+skipped brew92-al-madinah                                no usable coordinates (Not_Verified_Do_Not_NAVIGATE_BY_COORDINATES) — برو 92 - المدينة
+skipped tyam-cafe                                        no usable coordinates (Not_Verified_Do_Not_NAVIGATE_BY_COORDINATES) — تيام كافيه
+skipped cofet-coffee                                     no usable coordinates (Not_Verified_Do_Not_NAVIGATE_BY_COORDINATES) — كوفيت كوفي

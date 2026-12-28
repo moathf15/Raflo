@@ -1,0 +1,1 @@
+RIFLO v3. Original v2 base preserved and extended. Unknown values remain null. Only one hotel candidate currently has an explicit official hotel-page five-star statement; all hotel candidates require Ministry facility-level classification check. Bus and parking operational details require current validation.

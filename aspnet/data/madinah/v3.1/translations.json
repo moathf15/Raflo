@@ -1,0 +1,203 @@
+{
+  "_note": "Translations of the Arabic names, descriptions and access notes of RIFLO database v3.1 into English, Urdu and Indonesian. Translated from the Arabic text only; no information added. English names default to the file's Name_EN. 'access' becomes the place's visiting notes.",
+  "ChIJFUyNcqq_vRURL4656KnMyTk": {
+    "en": { "name": "The Prophet's Mosque", "summary": "The second holiest mosque in Islam, built by the Prophet Muhammad ﷺ; it holds the Noble Rawdah and the Prophet's Chamber.", "access": "Non-Muslim visitors are limited to the outer courtyards and surroundings, as regulated." },
+    "ur": { "name": "مسجدِ نبوی", "summary": "اسلام کی دوسری مقدس ترین مسجد، جسے نبی کریم ﷺ نے تعمیر فرمایا؛ اس میں روضۂ شریفہ اور حجرۂ مبارکہ ہیں۔", "access": "غیر مسلموں کا داخلہ قواعد کے مطابق بیرونی صحنوں اور اطراف تک محدود ہے۔" },
+    "id": { "name": "Masjid Nabawi", "summary": "Masjid tersuci kedua dalam Islam, dibangun oleh Nabi Muhammad ﷺ; di dalamnya terdapat Raudhah dan Kamar Nabi.", "access": "Pengunjung non-Muslim terbatas di pelataran luar dan sekitarnya, sesuai peraturan." }
+  },
+  "ChIJVamqs4S_vRURTvpFL0MLx2g": {
+    "en": { "summary": "The first mosque founded in Islam, linked to the Prophet's Mosque by the Quba walkway.", "access": "The mosque is open to Muslims; the courtyards and the walkway are open to all visitors." },
+    "ur": { "name": "مسجدِ قباء", "summary": "اسلام میں قائم ہونے والی پہلی مسجد، جو قباء واک وے کے ذریعے مسجدِ نبوی سے ملتی ہے۔", "access": "مسجد میں داخلہ مسلمانوں کے لیے ہے؛ صحن اور واک وے سب زائرین کے لیے کھلے ہیں۔" },
+    "id": { "name": "Masjid Quba", "summary": "Masjid pertama yang didirikan dalam Islam, terhubung dengan Masjid Nabawi melalui jalur pejalan kaki Quba.", "access": "Masjid untuk umat Muslim; pelataran dan jalur pejalan kaki terbuka untuk semua pengunjung." }
+  },
+  "ChIJNzsfPH2-vRUR0lOO4Axgw4k": {
+    "en": { "name": "Archers' Hill (Jabal ar-Rumah)", "summary": "A rocky hill on the Uhud battlefield where the archers were posted by the Prophet's ﷺ order; it overlooks the Uhud Martyrs Cemetery and Mount Uhud.", "access": "Climb by the visitors' stairs only; do not climb elsewhere, to protect the site." },
+    "ur": { "name": "جبلِ رُماۃ (جبلِ عینین)", "summary": "میدانِ احد کی ایک چٹانی پہاڑی جہاں نبی کریم ﷺ کے حکم سے تیر انداز تعینات تھے؛ یہاں سے شہدائے احد کا قبرستان اور جبلِ احد نظر آتے ہیں۔", "access": "صرف زائرین کے لیے بنی سیڑھیوں سے اوپر جائیں؛ جگہ کی حفاظت کے لیے کہیں اور سے نہ چڑھیں۔" },
+    "id": { "name": "Bukit Pemanah (Jabal ar-Rumah)", "summary": "Bukit berbatu di medan Perang Uhud tempat para pemanah ditempatkan atas perintah Nabi ﷺ; menghadap Makam Syuhada Uhud dan Gunung Uhud.", "access": "Naik hanya lewat tangga khusus pengunjung; jangan memanjat sembarangan demi menjaga situs." }
+  },
+  "ChIJNV83dX2-vRUR2ohgbOv73t4": {
+    "en": { "name": "Uhud Martyrs Cemetery", "summary": "The burial place of the martyrs of the Battle of Uhud, foremost among them Hamzah ibn Abd al-Muttalib, may Allah be pleased with them.", "access": "The cemetery is enclosed by a glass fence; it is visited from outside, to greet and supplicate, following religious and official guidelines." },
+    "ur": { "name": "شہدائے احد کا قبرستان", "summary": "غزوۂ احد کے شہداء کی آرام گاہ، جن میں سرِفہرست حضرت حمزہ بن عبدالمطلب رضی اللہ عنہ ہیں۔", "access": "قبرستان شیشے کی باڑ سے گھرا ہے؛ شرعی اور انتظامی ضوابط کے مطابق باہر سے سلام اور دعا کے لیے زیارت کی جاتی ہے۔" },
+    "id": { "name": "Makam Syuhada Uhud", "summary": "Tempat dimakamkannya para syuhada Perang Uhud, yang terdepan di antara mereka Hamzah bin Abdul Muthalib radhiyallahu 'anhu.", "access": "Makam dikelilingi pagar kaca; diziarahi dari luar untuk salam dan doa, sesuai ketentuan syariat dan peraturan." }
+  },
+  "ChIJuVCjmde-vRURPporyViUQdo": {
+    "en": { "summary": "The historic mosque where the revelation came to change the qiblah from Jerusalem to the Kaaba.", "access": "The prayer hall is open to Muslims." },
+    "ur": { "name": "مسجدِ قبلتین", "summary": "وہ تاریخی مسجد جہاں قبلہ بیت المقدس سے کعبہ مشرفہ کی طرف بدلنے کی وحی نازل ہوئی۔", "access": "نماز ہال مسلمانوں کے لیے ہے۔" },
+    "id": { "name": "Masjid Qiblatain", "summary": "Masjid bersejarah tempat turunnya wahyu perpindahan kiblat dari Baitul Maqdis ke Ka'bah.", "access": "Ruang salat untuk umat Muslim." }
+  },
+  "ChIJ4xAm0Vq_vRURqd3GFYzY2fg": {
+    "en": { "summary": "An archaeological palace on the banks of Wadi al-Aqiq from the first century AH, restored and opened to visitors." },
+    "ur": { "name": "قصرِ عروہ بن زبیر", "summary": "وادیٔ عقیق کے کنارے پہلی صدی ہجری کا ایک تاریخی محل، جسے مرمت کر کے زائرین کے لیے کھولا گیا ہے۔" },
+    "id": { "name": "Istana Urwah bin Az-Zubair", "summary": "Istana kuno di tepi Wadi Al-Aqiq dari abad pertama Hijriah, telah dipugar dan dibuka untuk pengunjung." }
+  },
+  "ChIJGT11g4S_vRURxpYoelAcA2w": {
+    "en": { "summary": "A historic palm orchard next to Quba Mosque, with the Athq Well, linked to the Prophet's ﷺ migration to Madinah." },
+    "ur": { "name": "بستانِ مستظل اور بئرِ عذق", "summary": "مسجدِ قباء کے ساتھ کھجوروں کا تاریخی باغ، جس میں بئرِ عذق ہے جس کا تعلق نبی کریم ﷺ کی ہجرتِ مدینہ سے ہے۔" },
+    "id": { "name": "Kebun Al-Mustadhall dan Sumur Adzq", "summary": "Kebun kurma bersejarah di sebelah Masjid Quba, dengan Sumur Adzq yang terkait dengan hijrah Nabi ﷺ ke Madinah." }
+  },
+  "ChIJ84efc-K-vRUR2h2Z_b1UFOQ": {
+    "en": { "name": "The Seven Mosques (Al-Khandaq)", "summary": "A group of historic mosques at the western foot of Mount Sal', at the positions held by the Prophet ﷺ and his Companions in the Battle of the Trench; the best known is Al-Fath Mosque.", "access": "The outer courtyards are always open; Al-Fath Mosque is on higher ground and needs a climb up stairs." },
+    "ur": { "name": "مساجدِ سبعہ (خندق)", "summary": "جبلِ سلع کے مغربی دامن میں تاریخی مساجد کا مجموعہ، جو غزوۂ خندق میں نبی کریم ﷺ اور صحابہ کے مورچوں کی جگہوں پر ہیں؛ ان میں سب سے مشہور مسجدِ فتح ہے۔", "access": "بیرونی صحن ہمیشہ کھلے رہتے ہیں؛ مسجدِ فتح اونچائی پر ہے اور سیڑھیاں چڑھنی پڑتی ہیں۔" },
+    "id": { "name": "Masjid Tujuh (Khandaq)", "summary": "Kumpulan masjid bersejarah di kaki barat Gunung Sal', di posisi yang ditempati Nabi ﷺ dan para sahabat dalam Perang Khandaq; yang paling terkenal adalah Masjid Al-Fath.", "access": "Pelataran luar selalu terbuka; Masjid Al-Fath berada di tempat tinggi dan perlu menaiki tangga." }
+  },
+  "ChIJJSqqWAa_vRURViqW1ezAeok": {
+    "en": { "name": "Al-Ghamamah Mosque", "summary": "A historic mosque south-west of the Prophet's Mosque, taken to be where the Prophet ﷺ prayed the Eid prayer and the prayer for rain; built of black basalt stone.", "access": "The surrounding courtyards are open to all; the prayer hall is for Muslims." },
+    "ur": { "name": "مسجدِ غمامہ", "summary": "مسجدِ نبوی کے جنوب مغرب میں ایک تاریخی مسجد، جسے وہ مقام مانا جاتا ہے جہاں نبی کریم ﷺ نے نمازِ عید اور نمازِ استسقاء ادا فرمائی؛ سیاہ بسالٹ پتھر سے بنی ہے۔", "access": "اطراف کے صحن سب کے لیے کھلے ہیں؛ نماز ہال مسلمانوں کے لیے ہے۔" },
+    "id": { "name": "Masjid Ghamamah", "summary": "Masjid bersejarah di barat daya Masjid Nabawi, diyakini sebagai tempat Nabi ﷺ salat Id dan salat istisqa; dibangun dari batu basal hitam.", "access": "Pelataran sekitarnya terbuka untuk semua; ruang salat untuk umat Muslim." }
+  },
+  "ChIJAUtLZ4K_vRURQtTcuxAVRCw": {
+    "en": { "name": "Al-Baqi Cemetery", "summary": "The main cemetery of the people of Madinah since the time of the Prophet ﷺ, south-east of the Prophet's Mosque; thousands of Companions and members of the Prophet's family are buried there.", "access": "Visits inside are for men only, after the Fajr and Asr prayers; women can give greetings from the outer courtyards." },
+    "ur": { "name": "جنت البقیع", "summary": "نبی کریم ﷺ کے زمانے سے اہلِ مدینہ کا مرکزی قبرستان، مسجدِ نبوی کے جنوب مشرق میں؛ یہاں ہزاروں صحابہ اور اہلِ بیت مدفون ہیں۔", "access": "اندر کی زیارت صرف مردوں کے لیے ہے، نمازِ فجر اور نمازِ عصر کے بعد؛ خواتین بیرونی صحنوں سے سلام کر سکتی ہیں۔" },
+    "id": { "name": "Pemakaman Baqi", "summary": "Pemakaman utama penduduk Madinah sejak masa Nabi ﷺ, di tenggara Masjid Nabawi; ribuan sahabat dan Ahlul Bait dimakamkan di sana.", "access": "Ziarah ke dalam hanya untuk laki-laki, setelah salat Subuh dan Asar; perempuan dapat memberi salam dari pelataran luar." }
+  },
+  "ChIJERFzTMS-vRURzKNIJMxziDs": {
+    "en": { "name": "Uthman's Well (Bir Rumah)", "summary": "The historic well in Al-Uyun that the Companion Uthman ibn Affan bought and gave as an endowment for the Muslims, surrounded by a historic palm farm." },
+    "ur": { "name": "بئرِ عثمان (بئرِ رومہ)", "summary": "محلہ العیون کا تاریخی کنواں جسے صحابیٔ رسول حضرت عثمان بن عفان رضی اللہ عنہ نے خرید کر مسلمانوں کے لیے وقف کیا؛ اس کے گرد کھجوروں کا تاریخی باغ ہے۔" },
+    "id": { "name": "Sumur Utsman (Sumur Raumah)", "summary": "Sumur bersejarah di Al-Uyun yang dibeli sahabat Utsman bin Affan radhiyallahu 'anhu dan diwakafkan untuk kaum Muslim, dikelilingi kebun kurma bersejarah." }
+  },
+  "ChIJgX6_Ds6VvRURExnN5yAcx4w": {
+    "en": { "summary": "The first museum devoted to the urban and cultural history of Madinah and the Prophet's biography, with detailed models of the Prophet's Mosque and the battles." },
+    "ur": { "name": "دار المدینہ میوزیم", "summary": "مدینہ منورہ کی تہذیبی و تعمیراتی تاریخ اور سیرتِ نبوی کے لیے مخصوص پہلا میوزیم، جس میں مسجدِ نبوی اور غزوات کے تفصیلی ماڈل ہیں۔" },
+    "id": { "name": "Museum Dar Al Madinah", "summary": "Museum pertama tentang sejarah peradaban dan arsitektur Madinah serta sirah Nabi, dengan maket detail Masjid Nabawi dan peperangan." }
+  },
+  "ChIJhbRH2yC_vRUR9JbcFou8vus": {
+    "en": { "name": "International Museum of the Prophet's Biography and Islamic Civilization", "summary": "A modern interactive museum next to the Prophet's Mosque presenting the Prophet's biography and the Noble Chamber with 3D technology and screens." },
+    "ur": { "name": "سیرتِ نبوی اور اسلامی تہذیب کا بین الاقوامی میوزیم", "summary": "مسجدِ نبوی کے ساتھ ایک جدید انٹرایکٹو میوزیم، جو سہ جہتی ٹیکنالوجی اور اسکرینوں کے ذریعے سیرتِ نبوی اور حجرۂ مبارکہ دکھاتا ہے۔" },
+    "id": { "name": "Museum Internasional Sirah Nabi dan Peradaban Islam", "summary": "Museum interaktif modern di sebelah Masjid Nabawi yang menampilkan sirah Nabi dan Kamar Nabi dengan teknologi 3D dan layar." }
+  },
+  "ChIJIxVrNwC_vRURrlVh8DYrymg": {
+    "en": { "name": "Creation Story Museum (Assafiyyah)", "summary": "An interactive audio-visual museum in the Assafiyyah complex and garden, south of the Prophet's Mosque, telling the story of creation and the prophets with the latest technology." },
+    "ur": { "name": "قصۂ تخلیق میوزیم (الصافیہ)", "summary": "مسجدِ نبوی کے جنوب میں الصافیہ کمپلیکس اور باغ کے اندر ایک انٹرایکٹو سمعی و بصری میوزیم، جو جدید ٹیکنالوجی سے تخلیق اور انبیاء کی کہانی پیش کرتا ہے۔" },
+    "id": { "name": "Museum Kisah Penciptaan (Assafiyyah)", "summary": "Museum interaktif audio-visual di kompleks dan taman Assafiyyah, selatan Masjid Nabawi, yang mengisahkan penciptaan dan para nabi dengan teknologi terkini." }
+  },
+  "ChIJp2Kx-E-_vRURfKmnheAywPU": {
+    "en": { "summary": "A private three-storey heritage museum built of mud near Mount Uhud, showing old Hijazi objects, with a roof overlooking Mount Uhud." },
+    "ur": { "name": "ابوبکر العمودی میوزیم", "summary": "جبلِ احد کے قریب مٹی سے بنا تین منزلہ نجی ورثہ میوزیم، جس میں پرانی حجازی اشیاء ہیں اور اس کی چھت سے جبلِ احد نظر آتا ہے۔" },
+    "id": { "name": "Museum Abubakr Al-Amoudi", "summary": "Museum warisan pribadi tiga lantai dari tanah liat dekat Gunung Uhud, memamerkan benda-benda Hijaz lama, dengan atap yang menghadap Gunung Uhud." }
+  },
+  "ChIJGU3GHjLBvRURqOTy3qLm4qA": {
+    "en": { "summary": "A cultural and arts centre next to King Fahd Central Park, with permanent and temporary art exhibitions and workshops." },
+    "ur": { "name": "مدینہ آرٹس سینٹر", "summary": "کنگ فہد سینٹرل پارک کے ساتھ ایک ثقافتی و فنی مرکز، جہاں مستقل اور عارضی آرٹ نمائشیں اور ورکشاپس ہوتی ہیں۔" },
+    "id": { "name": "Pusat Seni Madinah", "summary": "Pusat budaya dan seni di sebelah Taman Pusat Raja Fahd, dengan pameran seni tetap dan sementara serta lokakarya." }
+  },
+  "ChIJf9q0LwC_vRURVmswB4cDrHI": {
+    "en": { "name": "Prince Mohammed bin Salman Global Center for Arabic Calligraphy", "summary": "A cultural landmark on King Faisal Road celebrating the beauty of Arabic calligraphy and its history through rare manuscripts and modern technology." },
+    "ur": { "name": "شہزادہ محمد بن سلمان عالمی مرکز برائے عربی خطاطی", "summary": "شاہ فیصل روڈ پر ایک ثقافتی مرکز، جو نایاب مخطوطات اور جدید ٹیکنالوجی کے ذریعے عربی خطاطی کے حسن اور اس کی تاریخ کو پیش کرتا ہے۔" },
+    "id": { "name": "Pusat Global Kaligrafi Arab Pangeran Mohammed bin Salman", "summary": "Pusat budaya di Jalan Raja Faisal yang merayakan keindahan kaligrafi Arab dan sejarahnya melalui manuskrip langka dan teknologi modern." }
+  },
+  "ChIJ_QuguQ-_vRUR9kJrZN4oXDg": {
+    "en": { "summary": "A history museum in the Ottoman Hejaz Railway station building in As-Suqya, showing the eras of Madinah and old Islamic inscriptions." },
+    "ur": { "name": "مدینہ میوزیم (حجاز ریلوے اسٹیشن)", "summary": "محلہ السقیا میں عثمانی دور کے حجاز ریلوے اسٹیشن کی عمارت میں تاریخی میوزیم، جس میں مدینہ منورہ کے ادوار اور قدیم اسلامی کتبے ہیں۔" },
+    "id": { "name": "Museum Madinah (Stasiun Kereta Hijaz)", "summary": "Museum sejarah di gedung stasiun Kereta Api Hijaz era Utsmani di As-Suqya, menampilkan masa-masa Madinah dan prasasti Islam kuno." }
+  },
+  "ChIJ0fTGGzS-vRURT0A3-lpRSDI": {
+    "en": { "summary": "Saudi and Yemeni home-style food — ma'soub, areekah, mutabbaq and traditional breakfast — with family and singles sections." },
+    "ur": { "name": "مطعم قاسم (روایتی کھانے)", "summary": "سعودی اور یمنی روایتی کھانے — معصوب، عریکہ، مطبق اور روایتی ناشتہ — فیملی اور سنگل سیکشن کے ساتھ۔" },
+    "id": { "name": "Restoran Qasim (Masakan Tradisional)", "summary": "Masakan rumahan Saudi dan Yaman — ma'soub, areekah, mutabbaq dan sarapan tradisional — dengan bagian keluarga dan perorangan." }
+  },
+  "ChIJyU0LaAG_vRURLceHxja5tkw": {
+    "en": { "summary": "A traditional Yemeni restaurant open 24 hours in Al-Jumu'ah (Qurban), serving haneeth-style meat and home dishes." },
+    "ur": { "name": "مطعم الدار الیمنی", "summary": "محلہ الجمعہ (قربان) میں 24 گھنٹے کھلا روایتی یمنی ریستوران، جو حری گوشت اور روایتی کھانے پیش کرتا ہے۔" },
+    "id": { "name": "Restoran Al Dar Al Yemeni", "summary": "Restoran tradisional Yaman yang buka 24 jam di Al-Jumu'ah (Qurban), menyajikan daging hari dan masakan rumahan." }
+  },
+  "ChIJH0xPGvK_vRURcmT7zMXc1Vs": {
+    "en": { "summary": "Specialises in burmah, haneeth, fahsa, saltah and Hadrami rice, on Prince Abdulmohsen Street (Qurban)." },
+    "ur": { "name": "مراسم المدینہ ریستوران", "summary": "شہزادہ عبدالمحسن اسٹریٹ (قربان) پر برمہ، حنیذ، فحسہ، سلتہ اور حضرمی چاول کا خصوصی ریستوران۔" },
+    "id": { "name": "Restoran Marasim Al Madinah", "summary": "Khusus burmah, haneeth, fahsa, saltah dan nasi Hadrami, di Jalan Pangeran Abdulmohsen (Qurban)." }
+  },
+  "ChIJgc3t6JiVvRURjfmWyJ_A5mI": {
+    "en": { "summary": "A large upscale restaurant on King Abdullah Road serving Lebanese and Italian food, grills and pasta." },
+    "ur": { "name": "میماز ریستوران", "summary": "شاہ عبداللہ روڈ پر ایک بڑا اعلیٰ درجے کا ریستوران، جہاں لبنانی اور اطالوی کھانے، گرل اور پاستا ملتے ہیں۔" },
+    "id": { "name": "Restoran Memaz", "summary": "Restoran mewah yang luas di Jalan Raja Abdullah dengan masakan Lebanon dan Italia, panggangan dan pasta." }
+  },
+  "ChIJV7GckOeVvRURKGGdluHbGEc": {
+    "en": { "summary": "A modern upscale restaurant on King Abdullah Road with international dishes, pasta and salads in a family atmosphere." },
+    "ur": { "name": "ایلس ریستوران", "summary": "شاہ عبداللہ روڈ پر ایک جدید اعلیٰ درجے کا ریستوران، خاندانی ماحول میں بین الاقوامی کھانے، پاستا اور سلاد۔" },
+    "id": { "name": "Restoran Else", "summary": "Restoran modern kelas atas di Jalan Raja Abdullah dengan hidangan internasional, pasta dan salad dalam suasana keluarga." }
+  },
+  "ChIJ94a-adC_vRURYd7NZAkQ9zE": {
+    "en": { "summary": "A well-known Indian and Asian restaurant in the Taiba commercial centre next to the Prophet's Mosque, serving biryani and grills." },
+    "ur": { "name": "زیتون ریستوران", "summary": "مسجدِ نبوی کے ساتھ طیبہ کمرشل سینٹر میں مشہور ہندوستانی اور ایشیائی ریستوران، بریانی اور گرل کے ساتھ۔" },
+    "id": { "name": "Restoran Zaitoon", "summary": "Restoran India dan Asia terkenal di pusat perbelanjaan Taiba di sebelah Masjid Nabawi, menyajikan biryani dan panggangan." }
+  },
+  "ChIJrS8Eya6_vRURz9gwvdZX2pQ": {
+    "en": { "name": "ALBAIK (King Faisal Road, Central Area)", "summary": "The kingdom's best-known budget fast-food restaurant, near the Prophet's Mosque, serving chicken meals, chicken strips and seafood." },
+    "ur": { "name": "البیک (شاہ فیصل روڈ، مرکزی علاقہ)", "summary": "مسجدِ نبوی کے قریب مملکت کا سب سے مشہور کم خرچ فاسٹ فوڈ ریستوران، چکن، چکن اسٹرپس اور سی فوڈ کے ساتھ۔" },
+    "id": { "name": "ALBAIK (Jalan Raja Faisal, Pusat Kota)", "summary": "Restoran cepat saji hemat paling terkenal di Saudi, dekat Masjid Nabawi, dengan menu ayam, potongan ayam dan makanan laut." }
+  },
+  "ChIJhyzcBjvBvRUR-VuJIOqJHGA": {
+    "en": { "summary": "An Egyptian family restaurant in Al-Qaswa serving grills, mumbar, hawawshi and Egyptian breakfast in a calm setting." },
+    "ur": { "name": "قصر الریحان ریستوران", "summary": "محلہ القصواء میں مصری فیملی ریستوران، پُرسکون ماحول میں گرل، ممبار، حواوشی اور مصری ناشتہ۔" },
+    "id": { "name": "Restoran Qasr Al Rayhan", "summary": "Restoran keluarga Mesir di Al-Qaswa dengan panggangan, mumbar, hawawshi dan sarapan Mesir dalam suasana tenang." }
+  },
+  "ChIJwX9JRlW-vRURduU_SyqnGAM": {
+    "en": { "summary": "A fine-dining restaurant in the Shaza Madinah hotel near the Prophet's Mosque, with an international and Arabic buffet in a calm setting." },
+    "ur": { "name": "اربیسک ریستوران", "summary": "مسجدِ نبوی کے قریب شذا مدینہ ہوٹل میں اعلیٰ درجے کا ریستوران، پُرسکون ماحول میں بین الاقوامی اور عربی بوفے۔" },
+    "id": { "name": "Restoran Arabesque", "summary": "Restoran mewah di hotel Shaza Madinah dekat Masjid Nabawi, dengan prasmanan internasional dan Arab dalam suasana tenang." }
+  },
+  "ChIJo2sV1S--vRURNXFoeNXPuUs": {
+    "en": { "name": "Al Romansiah (Al Iskan branch)", "summary": "One of the best-known traditional Saudi restaurants, serving mandi, madghout, maqluba and grills, with large halls for families and singles." },
+    "ur": { "name": "الرومانسیہ (الاسکان برانچ)", "summary": "روایتی سعودی کھانوں کے مشہور ترین ریستورانوں میں سے ایک — مندی، مضغوط، مقلوبہ اور گرل — فیملی اور سنگل کے بڑے ہال۔" },
+    "id": { "name": "Al Romansiah (cabang Al Iskan)", "summary": "Salah satu restoran masakan tradisional Saudi paling terkenal, menyajikan mandi, madghout, maqluba dan panggangan, dengan aula luas untuk keluarga dan perorangan." }
+  },
+  "ChIJl5x6tIyVvRUR_eWj5RzovrM": {
+    "en": { "name": "Shing Yang (Ring Road branch)", "summary": "One of Madinah's best-known Chinese and Asian restaurants, known for cashew chicken, noodles and shrimp." },
+    "ur": { "name": "شنگ یانگ (رنگ روڈ برانچ)", "summary": "مدینہ منورہ کے مشہور ترین چینی اور ایشیائی ریستورانوں میں سے ایک، کاجو چکن، نوڈلز اور جھینگوں کے لیے مشہور۔" },
+    "id": { "name": "Shing Yang (cabang Jalan Lingkar)", "summary": "Salah satu restoran Tiongkok dan Asia paling terkenal di Madinah, dikenal dengan ayam saus kacang mete, mi dan udang." }
+  },
+  "ChIJcei82ivBvRURV5pf_EmMfPE": {
+    "en": { "summary": "A modern spot on the Hijrah Walkway combining international food, burgers and cafés, with indoor and outdoor seating." },
+    "ur": { "name": "مکان ایوان", "summary": "ممشیٰ الہجرہ پر ایک جدید جگہ، جہاں بین الاقوامی کھانے، برگر اور کیفے ہیں، اندر اور باہر بیٹھنے کی جگہ کے ساتھ۔" },
+    "id": { "name": "Makan Ewan", "summary": "Tempat modern di Jalur Hijrah yang memadukan makanan internasional, burger dan kafe, dengan tempat duduk di dalam dan luar." }
+  },
+  "ChIJ1eDDGTS_vRURuaOR_CZSkNg": {
+    "en": { "summary": "A popular specialty coffee café in Ar-Rawabi, with seating suited to studying and working, and fine views." },
+    "ur": { "name": "ریٹ کیفے", "summary": "الروابی میں مشہور اسپیشلٹی کافی کیفے، پڑھنے اور کام کے لیے موزوں نشستیں اور عمدہ مناظر۔" },
+    "id": { "name": "Rate Cafe", "summary": "Kafe kopi spesialti populer di Ar-Rawabi, dengan tempat duduk cocok untuk belajar dan bekerja, serta pemandangan menarik." }
+  },
+  "ChIJw058hEHHvRURd9PzaoVMSGM": {
+    "en": { "summary": "A specialty coffee café open 24 hours in Ad-Difa, suited to studying and working alone." },
+    "ur": { "name": "ٹولز اسپیشلٹی کافی", "summary": "الدفاع میں 24 گھنٹے کھلا اسپیشلٹی کافی کیفے، اکیلے پڑھنے اور کام کرنے کے لیے موزوں۔" },
+    "id": { "name": "Tols Specialty Coffee", "summary": "Kafe kopi spesialti yang buka 24 jam di Ad-Difa, cocok untuk belajar dan bekerja sendiri." }
+  },
+  "ChIJOYCnv_i_vRUR1EDpxuU3FeQ": {
+    "en": { "summary": "A café with a view and modern seating on King Abdullah Road in Al-Usayfirin, open around the clock." },
+    "ur": { "name": "مکنون کیفے", "summary": "الاصیفرین میں شاہ عبداللہ روڈ پر منظر اور جدید نشستوں والا کیفے، چوبیس گھنٹے کھلا۔" },
+    "id": { "name": "Maknoon Cafe", "summary": "Kafe dengan pemandangan dan tempat duduk modern di Jalan Raja Abdullah, Al-Usayfirin, buka sepanjang waktu." }
+  },
+  "ChIJzQkRWfG_vRURJIwl2JHwmFA": {
+    "en": { "name": "The Palm Cafe", "summary": "A café with a view and a modern atmosphere on Sultanah Road in Al-Qiblatayn, open 24 hours." },
+    "ur": { "name": "دی پام کیفے", "summary": "القبلتین میں سلطانہ روڈ پر منظر اور جدید ماحول والا کیفے، 24 گھنٹے کھلا۔" },
+    "id": { "name": "The Palm Cafe", "summary": "Kafe dengan pemandangan dan suasana modern di Jalan Sultanah, Al-Qiblatayn, buka 24 jam." }
+  },
+  "ChIJPQsf8qeXvRURF7ez7JeimDw": {
+    "en": { "summary": "A quiet specialty coffee café in King Fahd district, highly rated (4.7), suited to calm sittings." },
+    "ur": { "name": "اوسٹ کیفے", "summary": "کنگ فہد محلے میں پُرسکون اسپیشلٹی کافی کیفے، اعلیٰ ریٹنگ (4.7)، آرام سے بیٹھنے کے لیے موزوں۔" },
+    "id": { "name": "Ost Cafe", "summary": "Kafe kopi spesialti yang tenang di distrik Raja Fahd, berperingkat tinggi (4,7), cocok untuk duduk santai." }
+  },
+  "ChIJqzsKbQa9vRURbWRzc0eUsLM": {
+    "en": { "name": "Mount Uhud Viewpoint", "summary": "A viewpoint over 1,100 m above sea level overlooking all of Madinah, reached by the site's own vehicles with a ticket.", "access": "Private cars may not drive up; the summit is reached only by the site's 4×4 vehicles with a 50 SAR ticket. The unpaved mountain paths are not safe to climb alone without a guide." },
+    "ur": { "name": "جبلِ احد ویو پوائنٹ", "summary": "سطحِ سمندر سے 1100 میٹر سے زیادہ بلند ویو پوائنٹ جہاں سے پورا مدینہ منورہ نظر آتا ہے؛ ٹکٹ کے ساتھ انتظامیہ کی گاڑیوں سے اوپر جایا جاتا ہے۔", "access": "نجی گاڑیوں سے اوپر جانا منع ہے؛ چوٹی تک صرف انتظامیہ کی 4×4 گاڑیوں سے 50 ریال کے ٹکٹ پر جایا جاتا ہے۔ کچے پہاڑی راستے رہنما کے بغیر اکیلے چڑھنے کے لیے محفوظ نہیں۔" },
+    "id": { "name": "Titik Pandang Gunung Uhud", "summary": "Titik pandang di ketinggian lebih dari 1.100 m di atas permukaan laut yang memperlihatkan seluruh Madinah, dicapai dengan kendaraan pengelola dan tiket.", "access": "Mobil pribadi tidak boleh naik; puncak hanya dapat dicapai dengan kendaraan 4×4 pengelola dengan tiket 50 SAR. Jalur gunung yang tidak beraspal tidak aman didaki sendiri tanpa pemandu." }
+  },
+  "ChIJnzjlSz7HvRURsvZ4upe6afs": {
+    "en": { "name": "Jabal Ayr Viewpoint", "summary": "A mountain viewpoint south-west of the Prophet's Mosque marking the southern boundary of the Haram of Madinah, with day and night views, cafés, seating and a shuttle to the top.", "access": "The summit is reached by the project's shuttle from the foot of the mountain; climbing elsewhere is not advised on the rough terrain." },
+    "ur": { "name": "جبلِ عیر ویو پوائنٹ", "summary": "مسجدِ نبوی کے جنوب مغرب میں پہاڑی ویو پوائنٹ جو حرمِ مدینہ کی جنوبی حد ہے؛ دن اور رات کے مناظر، کیفے، نشستیں اور چوٹی تک شٹل۔", "access": "چوٹی تک پہاڑ کے دامن سے منصوبے کی شٹل کے ذریعے جایا جاتا ہے؛ ناہموار زمین کی وجہ سے کہیں اور سے چڑھنا مناسب نہیں۔" },
+    "id": { "name": "Titik Pandang Jabal Ayr", "summary": "Titik pandang pegunungan di barat daya Masjid Nabawi yang menandai batas selatan Tanah Haram Madinah, dengan pemandangan siang dan malam, kafe, tempat duduk dan antar-jemput ke puncak.", "access": "Puncak dicapai dengan antar-jemput proyek dari kaki gunung; mendaki di tempat lain tidak disarankan karena medannya kasar." }
+  },
+  "ChIJqY3lrSe_vRURXEHsdVdrqDA": {
+    "en": { "name": "Quba Walkway", "summary": "A 3–4 km heritage walkway linking the Prophet's Mosque with Quba Mosque, with cafés, restaurants, shops and golf carts.", "access": "For pedestrians and golf carts." },
+    "ur": { "name": "قباء واک وے", "summary": "تقریباً 3 سے 4 کلومیٹر لمبا ورثہ واک وے جو مسجدِ نبوی کو مسجدِ قباء سے ملاتا ہے، کیفے، ریستوران، دکانوں اور گالف کارٹس کے ساتھ۔", "access": "پیدل چلنے والوں اور گالف کارٹس کے لیے۔" },
+    "id": { "name": "Jalur Pejalan Kaki Quba", "summary": "Jalur warisan sepanjang 3–4 km yang menghubungkan Masjid Nabawi dengan Masjid Quba, dengan kafe, restoran, toko dan mobil golf.", "access": "Untuk pejalan kaki dan mobil golf." }
+  },
+  "ChIJicL5gYzAvRURvNvIj0HuMjw": {
+    "en": { "summary": "Madinah's largest family park, with wide green spaces, walking and cycling paths, children's playgrounds and picnic areas." },
+    "ur": { "name": "کنگ فہد سینٹرل پارک", "summary": "مدینہ منورہ کا سب سے بڑا فیملی پارک، وسیع سبزہ زار، پیدل اور سائیکل کے راستے، بچوں کے کھیل کے میدان اور تفریحی جگہیں۔" },
+    "id": { "name": "Taman Pusat Raja Fahd", "summary": "Taman keluarga terbesar di Madinah, dengan ruang hijau luas, jalur jalan kaki dan sepeda, taman bermain anak dan area piknik." }
+  },
+  "ChIJMao10YC_vRURBshrbGLIUvk": {
+    "en": { "summary": "An open-air leisure destination opposite Al Noor Mall on King Abdullah Road, with restaurants, cafés and outdoor seating." },
+    "ur": { "name": "مدینہ بولیوارڈ", "summary": "شاہ عبداللہ روڈ پر النور مال کے سامنے کھلی تفریحی جگہ، ریستورانوں، کیفے اور باہر بیٹھنے کی جگہوں کے ساتھ۔" },
+    "id": { "name": "Madinah Boulevard", "summary": "Destinasi rekreasi terbuka di seberang Al Noor Mall, Jalan Raja Abdullah, dengan restoran, kafe dan tempat duduk luar ruangan." }
+  }
+}

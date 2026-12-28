@@ -1,0 +1,33 @@
+{
+  "_note": "Places added beyond the RIFLO database v3.1, only with coordinates read from a public source (Wikidata). Hours not known: imported in review for an editor to complete. visitMinutes is an estimate by comparison with Al-Ghamamah (25 min), for the editor to confirm.",
+  "places": [
+    {
+      "id": "jumuah-mosque",
+      "name": "مسجد الجمعة",
+      "summary": "مسجد تاريخي بين قباء والمسجد النبوي، صلّى فيه النبي ﷺ أول صلاة جمعة عند قدومه إلى المدينة المنورة.",
+      "category": "religious",
+      "lat": 24.445494, "lng": 39.615217,
+      "visitMinutes": 25, "costPerPerson": 0,
+      "source": "wikidata.org (Q14921963)، Wikipedia", "verifiedAt": "2026-12-01",
+      "translations": {
+        "en": { "name": "Al-Jumu'ah Mosque", "summary": "A historic mosque between Quba and the Prophet's Mosque, where the Prophet ﷺ led the first Friday prayer on arriving in Madinah." },
+        "ur": { "name": "مسجدِ جمعہ", "summary": "قباء اور مسجدِ نبوی کے درمیان ایک تاریخی مسجد، جہاں نبی کریم ﷺ نے مدینہ تشریف آوری پر پہلی نمازِ جمعہ ادا فرمائی۔" },
+        "id": { "name": "Masjid Jumu'ah", "summary": "Masjid bersejarah antara Quba dan Masjid Nabawi, tempat Nabi ﷺ memimpin salat Jumat pertama saat tiba di Madinah." }
+      }
+    },
+    {
+      "id": "ijabah-mosque",
+      "name": "مسجد الإجابة",
+      "summary": "مسجد تاريخي شمال البقيع ويُعرف بمسجد بني معاوية، دعا فيه النبي ﷺ فاستُجيب له في دعوتين.",
+      "category": "religious",
+      "lat": 24.471944, "lng": 39.618333,
+      "visitMinutes": 25, "costPerPerson": 0,
+      "source": "wikidata.org (Q12242695)، Wikipedia", "verifiedAt": "2026-12-01",
+      "translations": {
+        "en": { "name": "Al-Ijabah Mosque", "summary": "A historic mosque north of Al-Baqi, also called the Bani Muawiyah Mosque, where the Prophet ﷺ made supplications and two were answered." },
+        "ur": { "name": "مسجدِ اجابہ", "summary": "البقیع کے شمال میں ایک تاریخی مسجد، جسے مسجدِ بنی معاویہ بھی کہتے ہیں، جہاں نبی کریم ﷺ نے دعا فرمائی اور دو دعائیں قبول ہوئیں۔" },
+        "id": { "name": "Masjid Ijabah", "summary": "Masjid bersejarah di utara Baqi, disebut juga Masjid Bani Muawiyah, tempat Nabi ﷺ berdoa dan dua doanya dikabulkan." }
+      }
+    }
+  ]
+}
