@@ -49,7 +49,10 @@ public static class PrayerTimes
         double l = Fix(q + 1.915 * Math.Sin(Deg2Rad(g)) + 0.020 * Math.Sin(Deg2Rad(2 * g)), 360);
         double e = 23.439 - 0.00000036 * d;
         double ra = Rad2Deg(Math.Atan2(Math.Cos(Deg2Rad(e)) * Math.Sin(Deg2Rad(l)), Math.Cos(Deg2Rad(l)))) / 15;
+        // q/15 and ra wrap at 24 h on slightly different days around the March equinox; keep the difference in ±12 h
+        // (it is really within ±0.3 h), or two days a year come out a whole day off.
         double eqt = q / 15 - Fix(ra, 24);
+        if (eqt > 12) eqt -= 24; else if (eqt < -12) eqt += 24;
         double decl = Rad2Deg(Math.Asin(Math.Sin(Deg2Rad(e)) * Math.Sin(Deg2Rad(l))));
         return (decl, eqt);
     }
