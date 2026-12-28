@@ -51,6 +51,8 @@ public class TripInput
     public string? HotelLink { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    /// <summary>New trips only: the single-use code the admin issued (RT-XXXX-XXXX).</summary>
+    public string? CreationCode { get; set; }
 }
 
 public class EventInput

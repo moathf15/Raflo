@@ -21,6 +21,15 @@ namespace Riflo.Api.Controllers
         public required Dictionary<string, LicensedCompany> Registry { get; init; }
     }
 
+    public sealed record TripCodeRequest(int? AgencyId, string? Note, int? Days, int Count = 1);
+
+    public sealed class AdminTripCodesPage
+    {
+        public required List<TripCreationCode> Codes { get; init; }
+        /// <summary>Campaigns a code can be tied to (id → Arabic name).</summary>
+        public required Dictionary<int, string> Agencies { get; init; }
+    }
+
     public sealed class AdminCodesPage
     {
         public required List<AgencyTrip> Trips { get; init; }
@@ -144,6 +153,50 @@ namespace Riflo.Api.Controllers
             t.CodeCreatedByUserId = UserId; t.CodeCreatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Done("msg.code_saved");
+        }
+
+        // GET api/Admin/TripCodes   → every trip-creation code (newest first) and the campaigns a code can be tied to
+        [HttpGet("TripCodes")]
+        public async Task<AdminTripCodesPage> TripCodes() => new()
+        {
+            Codes = await db.TripCreationCodes.AsNoTracking().Include(c => c.Agency).Include(c => c.UsedByAgency).Include(c => c.UsedTrip)
+                .OrderByDescending(c => c.Id).Take(500).ToListAsync(),
+            Agencies = await db.Agencies.AsNoTracking().OrderBy(a => a.NameAr).ToDictionaryAsync(a => a.Id, a => a.NameAr)
+        };
+
+        // POST api/Admin/TripCodes   body: { agencyId?, note?, days?, count }   → { message, data: ["RT-XXXX-XXXX", ...] }
+        // The codes are returned this once: only their hashes are stored.
+        [HttpPost("TripCodes")]
+        public async Task<IActionResult> NewTripCodes([FromBody] TripCodeRequest r)
+        {
+            if (r.Count is < 1 or > 20) return Fail("err.trip_code_count");
+            if (r.Days is < 1 or > 365) return Fail("err.trip_code_days");
+            if ((r.Note ?? "").Trim().Length > 200) return Fail("err.trip_code_note");
+            if (r.AgencyId is int aid && !await db.Agencies.AnyAsync(a => a.Id == aid)) return Fail("err.trip_code_agency");
+            var made = new List<string>();
+            for (int i = 0; i < r.Count; i++)
+            {
+                var code = Services.Codes.NewTripCode();
+                var norm = Services.Codes.NormalizeTripCode(code)!;
+                db.TripCreationCodes.Add(new TripCreationCode
+                {
+                    CodeHash = Services.Codes.HashTripCode(norm), Hint = norm[^4..], AgencyId = r.AgencyId,
+                    Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim(), CreatedByUserId = UserId,
+                    ExpiresAt = r.Days is int d ? DateTime.UtcNow.AddDays(d) : null
+                });
+                made.Add(code);
+            }
+            await db.SaveChangesAsync();
+            return Done("msg.trip_codes_made", made);
+        }
+
+        // POST api/Admin/TripCodes/{id}/Revoke   (a used code stays used; its trip is not touched)
+        [HttpPost("TripCodes/{id:int}/Revoke")]
+        public async Task<IActionResult> RevokeTripCode(int id)
+        {
+            var n = await db.TripCreationCodes.Where(c => c.Id == id && c.UsedAt == null && c.RevokedAt == null)
+                .ExecuteUpdateAsync(x => x.SetProperty(c => c.RevokedAt, DateTime.UtcNow));
+            return n == 0 ? Fail("err.trip_code_not_ready") : Done("msg.trip_code_revoked");
         }
 
         // GET api/Admin/Export/agencies.csv | trips.csv | places.csv

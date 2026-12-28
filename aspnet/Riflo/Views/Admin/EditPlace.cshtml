@@ -1,7 +1,6 @@
 @model PlaceRow
 @{ ViewData["Title"] = Model.NameAr; }
-<h1 class="h3 mb-1">@Model.NameAr</h1>
-<p class="small text-muted" dir="ltr">@Model.Id · @Model.Lat, @Model.Lng · @Model.Source</p>
+<div class="page-head"><div><div class="crumbs"><a href="/admin/places">@T["nav.places"]</a><span>/</span><span>@Model.NameAr</span></div><h1>@Model.NameAr</h1><p dir="ltr">@Model.Id · @Model.Lat, @Model.Lng · @Model.Source</p></div></div>
 <form method="post" asp-antiforgery="true" action="/admin/places/@Model.Id" class="card"><div class="card-body row g-3">
     <div class="col-md-6"><label class="form-label" for="nameAr">@T["field.name"]</label><input class="form-control" id="nameAr" name="nameAr" value="@Model.NameAr" required maxlength="200" dir="rtl" /></div>
     <div class="col-md-3"><label class="form-label" for="status">@T["field.status"]</label><select class="form-select" id="status" name="status">@foreach (var st in new[] { "published", "review", "draft", "hidden" }) { <option value="@st" selected="@(Model.Status == st)">@T["status." + st]</option> }</select></div>
@@ -14,10 +13,10 @@
     @if (Model.HoursByDay is not null || Model.PrayerWindows is not null) { <div class="col-12"><div class="alert alert-info py-2 small mb-0">@T["admin.hours_detail_note"] <code dir="ltr">@Model.HoursByDay @Model.PrayerWindows</code></div></div> }
     <div class="col-12"><label class="form-label" for="openingHoursText">@T["field.hours_text"]</label><input class="form-control" id="openingHoursText" name="openingHoursText" value="@Model.OpeningHoursText" maxlength="400" dir="rtl" /></div>
     <div class="col-12"><label class="form-label" for="etiquette">@T["field.etiquette"]</label><textarea class="form-control" id="etiquette" name="etiquette" rows="2" maxlength="800" dir="rtl">@Model.Etiquette</textarea></div>
-    <div class="col-12 d-flex gap-2"><button class="btn btn-riflo">@T["common.save"]</button><a class="btn btn-outline-secondary" href="/admin/places">@T["common.cancel"]</a></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-riflo">@T["common.save"]</button><a class="btn btn" href="/admin/places">@T["common.cancel"]</a></div>
 </div></form>
 @if (Model.Translations.Count > 0)
 {
     <h2 class="h5 mt-4">@T["admin.translations"]</h2>
-    <div class="row g-2">@foreach (var t in Model.Translations.OrderBy(x => x.Lang)) { <div class="col-md-4"><div class="card h-100"><div class="card-body small" dir="@(t.Lang.Trim() == "ur" ? "rtl" : "ltr")"><span class="badge bg-secondary">@t.Lang</span> <strong>@t.Name</strong><div>@t.Summary</div></div></div></div> }</div>
+    <div class="row g-2">@foreach (var t in Model.Translations.OrderBy(x => x.Lang)) { <div class="col-md-4"><div class="card h-100"><div class="card-body small" dir="@(t.Lang.Trim() == "ur" ? "rtl" : "ltr")"><span class="pill pill-muted">@t.Lang</span> <strong>@t.Name</strong><div>@t.Summary</div></div></div></div> }</div>
 }

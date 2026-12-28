@@ -1,3 +1,4 @@
-﻿@{
-    Layout = "_Layout";
+@{
+    // the admin and the campaign work in the panel (sidebar); pilgrims and visitors in the app
+    Layout = User.IsInRole(Riflo.Api.Models.Roles.Admin) || User.IsInRole(Riflo.Api.Models.Roles.Agency) ? "_PanelLayout" : "_Layout";
 }

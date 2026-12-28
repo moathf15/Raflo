@@ -1,10 +1,10 @@
 @{ ViewData["Title"] = T["privacy.title"]; }
-<h1 class="h3">@T["privacy.title"]</h1>
-<div class="alert alert-warning">@T["privacy.draft_note"]</div>
-<ul class="lh-lg">
+<div class="page-head"><div><h1>@T["privacy.title"]</h1></div></div>
+<div class="alert alert-warning"><partial name="_Icon" model="@("alert")" /><div>@T["privacy.draft_note"]</div></div>
+<div class="card"><div class="card-body"><ul class="lh-lg mb-0">
     <li>@T["privacy.p1"]</li>
     <li>@T["privacy.p2"]</li>
     <li>@T["privacy.p3"]</li>
     <li>@T["privacy.p4"]</li>
     <li>@T["privacy.p5"]</li>
-</ul>
+</ul></div></div>

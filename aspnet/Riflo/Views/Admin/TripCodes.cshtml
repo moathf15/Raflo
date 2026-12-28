@@ -1,0 +1,89 @@
+@model Riflo.Api.Controllers.AdminTripCodesPage
+@{
+    ViewData["Title"] = T["tripcode.title"];
+    var now = DateTime.UtcNow;
+    var fresh = (TempData["newCodes"] as string)?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+    var ready = Model.Codes.Count(c => c.State(now) == "ready");
+    string Pill(string st) => st switch { "ready" => "pill-good", "used" => "pill-info", "expired" => "pill-warn", _ => "pill-muted" };
+}
+<div class="page-head">
+    <div><h1>@T["tripcode.title"]</h1><p>@T["tripcode.intro"]</p></div>
+    <div class="page-head__actions"><span class="pill pill-good"><span class="dot"></span>@T["tripcode.ready_count"]: @ready</span></div>
+</div>
+
+@if (fresh.Length > 0)
+{
+    <div class="card highlight">
+        <div class="card-header"><h2>@T["msg.trip_codes_made"]</h2><span class="pill pill-accent">@fresh.Length</span></div>
+        <div class="card-body d-grid gap-3">
+            <div class="alert alert-warning mb-0"><partial name="_Icon" model="@("alert")" /><div>@T["tripcode.shown_once"]</div></div>
+            <div class="new-codes">
+                @foreach (var c in fresh)
+                {
+                    <div class="new-code"><code dir="ltr">@c</code><button type="button" class="btn btn-sm js-copy" data-text="@c" data-done="✓ @T["tripcode.copied"]"><partial name="_Icon" model="@("copy")" /><span class="js-copy-label">@T["tripcode.copy"]</span></button></div>
+                }
+            </div>
+            @if (fresh.Length > 1)
+            {
+                <div><button type="button" class="btn btn-riflo js-copy" data-text="@string.Join("\n", fresh)" data-done="✓ @T["tripcode.copied"]"><partial name="_Icon" model="@("copy")" /><span class="js-copy-label">@T["tripcode.copy"] (@fresh.Length)</span></button></div>
+            }
+        </div>
+    </div>
+}
+
+<div class="grid-side">
+    <div class="card">
+        <div class="card-header"><h2>@T["tripcode.title"]</h2></div>
+        @if (Model.Codes.Count == 0)
+        {
+            <div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("key")" /></div><h3>@T["tripcode.none"]</h3><p class="mb-0">@T["tripcode.intro"]</p></div>
+        }
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th>@T["tripcode.code"]</th><th>@T["tripcode.agency"]</th><th>@T["tripcode.state"]</th><th>@T["tripcode.used_for"]</th><th>@T["tripcode.expires"]</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Codes)
+                {
+                    var st = c.State(now);
+                    <tr class="@(st is "revoked" or "expired" ? "row-off" : "")">
+                        <td><code dir="ltr">RT-••••-@c.Hint</code><div class="cell-sub">@T["tripcode.created"] <span dir="ltr">@c.CreatedAt.ToString("yyyy-MM-dd")</span>@(c.Note is null ? "" : " · " + c.Note)</div></td>
+                        <td>@(c.Agency?.NameAr ?? T["tripcode.any_agency"])</td>
+                        <td><span class="pill @Pill(st)"><span class="dot"></span>@T["tripcode.state." + st]</span></td>
+                        <td>@if (c.UsedTrip is not null) { <div class="cell-title">@c.UsedTrip.Title</div><div class="cell-sub">@c.UsedByAgency?.NameAr</div> } else if (c.UsedAt is not null) { <span class="cell-sub">@c.UsedByAgency?.NameAr</span> } else { <span class="text-muted">—</span> }</td>
+                        <td class="small" dir="ltr">@(c.ExpiresAt?.ToString("yyyy-MM-dd") ?? "—")</td>
+                        <td class="text-end">@if (st == "ready") { <form method="post" asp-antiforgery="true" action="/admin/trip-codes/@c.Id/revoke" class="js-confirm" data-confirm="@T["tripcode.revoke_confirm"]"><button class="btn btn-sm btn-outline-danger">@T["tripcode.revoke"]</button></form> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2>@T["tripcode.new"]</h2></div>
+        <form method="post" asp-antiforgery="true" action="/admin/trip-codes" class="card-body d-grid gap-3">
+            <div>
+                <label class="form-label" for="agencyId">@T["tripcode.agency"]</label>
+                <select class="form-select" id="agencyId" name="agencyId">
+                    <option value="">@T["tripcode.any_agency"]</option>
+                    @foreach (var (id, name) in Model.Agencies) { <option value="@id">@name</option> }
+                </select>
+            </div>
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label" for="days">@T["tripcode.days"]</label>
+                    <select class="form-select" id="days" name="days">
+                        <option value="7">@T.F("tripcode.days_n", 7)</option>
+                        <option value="30" selected>@T.F("tripcode.days_n", 30)</option>
+                        <option value="90">@T.F("tripcode.days_n", 90)</option>
+                        <option value="">@T["tripcode.days_none"]</option>
+                    </select>
+                </div>
+                <div class="col-6"><label class="form-label" for="count">@T["tripcode.count"]</label><input class="form-control" type="number" id="count" name="count" value="1" min="1" max="20" /></div>
+            </div>
+            <div><label class="form-label" for="note">@T["tripcode.note"]</label><input class="form-control" id="note" name="note" maxlength="200" placeholder="@T["tripcode.note_help"]" /></div>
+            <button class="btn btn-riflo w-100"><partial name="_Icon" model="@("key")" />@T["tripcode.make"]</button>
+        </form>
+    </div>
+</div>

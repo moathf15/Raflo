@@ -40,10 +40,40 @@ public class WebTests(SqlFixture db)
         return c;
     }
 
+    // An admin: registered as a pilgrim, promoted in the database, then signed in afresh.
+    private async Task<HttpClient> AdminAsync()
+    {
+        var name = U("adm");
+        await RegisterAsync("Pilgrim", name);
+        db.Scalar("UPDATE dbo.Users SET Role = N'Admin' WHERE UserName = @u", ("@u", name));
+        var c = Client();
+        var r = await PostAsync(c, "/account/login", "/account/login", new() { ["UserName"] = name, ["Password"] = "Secret123" });
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        return c;
+    }
+
+    // A trip-creation code as the admin page makes it (only the hash is stored). For an agency or for any agency.
+    private string TripCode(string madeBy, string? forAgencyOwner = null, int expiresInDays = 30)
+    {
+        var plain = Riflo.Api.Services.Codes.NewTripCode();
+        var norm = Riflo.Api.Services.Codes.NormalizeTripCode(plain)!;
+        db.Scalar(@"INSERT INTO dbo.TripCreationCodes (CodeHash, Hint, AgencyId, CreatedByUserId, ExpiresAt)
+                    VALUES (@h, @hint, (SELECT a.Id FROM dbo.Agencies a JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @owner),
+                            (SELECT Id FROM dbo.Users WHERE UserName = @by), DATEADD(day, @d, SYSUTCDATETIME()))",
+            ("@h", Riflo.Api.Services.Codes.HashTripCode(norm)), ("@hint", norm[^4..]), ("@owner", (object?)forAgencyOwner ?? DBNull.Value), ("@by", madeBy), ("@d", expiresInDays));
+        return plain;
+    }
+
+    private static Dictionary<string, string> TripForm(string? code, string title = "Test trip") => new()
+    {
+        ["Id"] = "0", ["Title"] = title, ["HotelName"] = "Hotel", ["HotelLink"] = "https://www.google.com/maps/@24.4689,39.6105,17z",
+        ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-03", ["CreationCode"] = code ?? ""
+    };
+
     [SqlFact]
     public void Scripts_create_every_table_and_the_catalogue()
     {
-        Assert.Equal(15, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
+        Assert.Equal(16, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
         Assert.Equal(42, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places")!);
         Assert.Equal(35, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places WHERE Status = N'published'")!);
         Assert.Equal(126, (int)db.Scalar("SELECT COUNT(*) FROM dbo.PlaceTranslations")!);
@@ -134,12 +164,9 @@ public class WebTests(SqlFixture db)
     {
         var lic = "66" + Random.Shared.Next(10000000, 99999999);
         db.Scalar("INSERT INTO dbo.LicensedCompanies (LicenseNumber, NameAr, Kind) VALUES (@n, N'مرخصة', N'umrah')", ("@n", lic));
-        var owner = await RegisterAsync("Agency", U("own"), lic, "Owner Tours");
-        var r = await PostAsync(owner, "/agency/trips/new", "/agency/trips/save", new()
-        {
-            ["Id"] = "0", ["Title"] = "Test trip", ["HotelName"] = "Hotel", ["HotelLink"] = "https://www.google.com/maps/@24.4689,39.6105,17z",
-            ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-03"
-        });
+        var ownerName = U("own");
+        var owner = await RegisterAsync("Agency", ownerName, lic, "Owner Tours");
+        var r = await PostAsync(owner, "/agency/trips/new", "/agency/trips/save", TripForm(TripCode(ownerName)));
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
         var tripPath = r.Headers.Location!.ToString();
         var tripId = int.Parse(tripPath.Split('/').Last());
@@ -176,13 +203,77 @@ public class WebTests(SqlFixture db)
     }
 
     [SqlFact]
+    public async Task A_trip_needs_a_code_from_the_admin_used_once()
+    {
+        var name = U("codes");
+        var c = await RegisterAsync("Agency", name, "44" + Random.Shared.Next(10000000, 99999999));
+        int Trips() => (int)db.Scalar("SELECT COUNT(*) FROM dbo.AgencyTrips t JOIN dbo.Agencies a ON a.Id = t.AgencyId JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @u", ("@u", name))!;
+
+        // No code, a made-up code: the form comes back with the reason and nothing is saved.
+        var none = await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(null));
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        Assert.Contains("CreationCode", await none.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm("RT-2345-6789"))).StatusCode);
+        Assert.Equal(0, Trips());
+
+        // Another agency's code does not work here.
+        var otherName = U("other");
+        await RegisterAsync("Agency", otherName, "45" + Random.Shared.Next(10000000, 99999999));
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(TripCode(name, otherName)))).StatusCode);
+        // An expired code does not work.
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(TripCode(name, name, -1)))).StatusCode);
+        Assert.Equal(0, Trips());
+
+        // A good code, typed loosely (lower case, no dashes), creates the trip once; the same code a second time does not.
+        var code = TripCode(name, name);
+        var ok = await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(code.ToLowerInvariant().Replace("-", " ")));
+        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
+        Assert.Equal(1, Trips());
+        var tripId = int.Parse(ok.Headers.Location!.ToString().Split('/').Last());
+        Assert.Equal(tripId, (int)db.Scalar("SELECT UsedTripId FROM dbo.TripCreationCodes WHERE Hint = @h AND UsedAt IS NOT NULL", ("@h", code[^4..]))!);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(code))).StatusCode);
+        Assert.Equal(1, Trips());
+
+        // Editing an existing trip needs no code.
+        var edit = TripForm(null, "Renamed"); edit["Id"] = tripId.ToString();
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(c, "/agency/trips/" + tripId + "/edit", "/agency/trips/save", edit)).StatusCode);
+        Assert.Equal("Renamed", db.Scalar("SELECT Title FROM dbo.AgencyTrips WHERE Id = @id", ("@id", tripId)));
+    }
+
+    [SqlFact]
+    public async Task Admin_makes_trip_codes_shows_them_once_and_can_revoke()
+    {
+        var admin = await AdminAsync();
+        var page = await PostAsync(admin, "/admin/trip-codes", "/admin/trip-codes", new() { ["count"] = "2", ["days"] = "7", ["note"] = "test batch" });
+        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
+        var html = await admin.GetStringAsync("/admin/trip-codes");
+        var shown = Regex.Matches(html, @"RT-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}").Select(m => m.Value).Distinct().ToList();
+        Assert.Equal(2, shown.Count);
+        // Shown once: the next visit lists only the last four characters.
+        var again = await admin.GetStringAsync("/admin/trip-codes");
+        Assert.DoesNotContain(shown[0], again);
+        Assert.Contains(shown[0][^4..], again);
+        // Not stored in the clear: only the hash and the last four characters.
+        var norm = Riflo.Api.Services.Codes.NormalizeTripCode(shown[0])!;
+        Assert.Equal(Riflo.Api.Services.Codes.HashTripCode(norm), db.Scalar("SELECT CodeHash FROM dbo.TripCreationCodes WHERE Hint = @h", ("@h", norm[^4..])));
+        Assert.Equal(0, (int)db.Scalar("SELECT COUNT(*) FROM dbo.TripCreationCodes WHERE CodeHash LIKE @c OR Note LIKE @c", ("@c", "%" + norm + "%"))!);
+
+        // A revoked code no longer creates a trip.
+        var id = (int)db.Scalar("SELECT Id FROM dbo.TripCreationCodes WHERE Hint = @h", ("@h", shown[0][^4..]))!;
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(admin, "/admin/trip-codes", "/admin/trip-codes/" + id + "/revoke", new())).StatusCode);
+        Assert.NotNull(db.Scalar("SELECT RevokedAt FROM dbo.TripCreationCodes WHERE Id = @id", ("@id", id)));
+        var c = await RegisterAsync("Agency", U("rev"), "46" + Random.Shared.Next(10000000, 99999999));
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(shown[0]))).StatusCode);
+        // The other code from the batch works for any agency.
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(shown[1]))).StatusCode);
+    }
+
+    [SqlFact]
     public async Task Pending_agency_pages_are_not_public()
     {
-        var c = await RegisterAsync("Agency", U("pend"), "22" + Random.Shared.Next(10000000, 99999999));
-        var r = await PostAsync(c, "/agency/trips/new", "/agency/trips/save", new()
-        {
-            ["Id"] = "0", ["Title"] = "Hidden", ["HotelName"] = "Hotel", ["HotelLat"] = "24.4689", ["HotelLng"] = "39.6105", ["StartDate"] = "2027-02-01", ["EndDate"] = "2027-02-02"
-        });
+        var name = U("pend");
+        var c = await RegisterAsync("Agency", name, "22" + Random.Shared.Next(10000000, 99999999));
+        var r = await PostAsync(c, "/agency/trips/new", "/agency/trips/save", TripForm(TripCode(name, name), "Hidden"));
         var id = int.Parse(r.Headers.Location!.ToString().Split('/').Last());
         var publicId = (string)db.Scalar("SELECT PublicId FROM dbo.AgencyTrips WHERE Id = @id", ("@id", id))!;
         Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/t/" + publicId)).StatusCode);

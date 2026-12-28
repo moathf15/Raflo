@@ -6,72 +6,75 @@
     var placeMap = Model.Places.ToDictionary(p => p.Id);
     var active = t.Members.Where(m => m.Status == "Active").OrderBy(m => m.User!.DisplayName).ToList();
     var dates = Riflo.Core.Planning.Planner.TripDates(t.StartDate, t.EndDate);
-    string Tab(string n) => n == tab ? "nav-link active" : "nav-link";
+    string Tab(string n) => n == tab ? "on" : "";
 }
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-    <div><h1 class="h3 mb-1">@t.Title</h1><div class="small text-muted">@T.Date(t.StartDate) — @T.Date(t.EndDate) · 🏨 @t.HotelName</div></div>
-    <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="/agency/trips/@t.Id/edit">@T["common.edit"]</a>
-        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/delete" class="js-confirm" data-confirm="@T["agency.delete_trip_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.delete"]</button></form>
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/agency">@T["nav.dashboard"]</a><span>/</span><span>@t.Title</span></div>
+        <h1>@t.Title</h1>
+        <p>@T.Date(t.StartDate) — @T.Date(t.EndDate) · @t.HotelName</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn" href="/t/@t.Id" target="_blank" rel="noopener"><partial name="_Icon" model="@("link")" />@T["agency.open_page"]</a>
+        <a class="btn" href="/agency/trips/@t.Id/edit"><partial name="_Icon" model="@("edit")" />@T["common.edit"]</a>
+        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/delete" class="js-confirm" data-confirm="@T["agency.delete_trip_confirm"]"><button class="btn btn-outline-danger"><partial name="_Icon" model="@("trash")" />@T["common.delete"]</button></form>
     </div>
 </div>
-<ul class="nav nav-tabs mb-3">
-    <li class="nav-item"><a class="@Tab("overview")" href="?tab=overview">@T["agency.tab_overview"]</a></li>
-    <li class="nav-item"><a class="@Tab("programme")" href="?tab=programme">@T["campaign.programme"] <span class="badge bg-secondary">@t.Events.Count</span></a></li>
-    <li class="nav-item"><a class="@Tab("buses")" href="?tab=buses">@T["stat.buses"] <span class="badge bg-secondary">@t.Buses.Count</span></a></li>
-    <li class="nav-item"><a class="@Tab("riders")" href="?tab=riders">@T["agency.tab_riders"] <span class="badge bg-secondary">@active.Count</span></a></li>
-</ul>
+<nav class="seg mb-3" aria-label="@t.Title">
+    <a class="@Tab("overview")" href="?tab=overview">@T["agency.tab_overview"]</a>
+    <a class="@Tab("programme")" href="?tab=programme">@T["campaign.programme"] · @t.Events.Count</a>
+    <a class="@Tab("buses")" href="?tab=buses">@T["stat.buses"] · @t.Buses.Count</a>
+    <a class="@Tab("riders")" href="?tab=riders">@T["agency.tab_riders"] · @active.Count</a>
+</nav>
 
 @if (tab == "overview")
 {
-    <div class="row g-3 mb-4">
-        @await Html.PartialAsync("_StatTile", (T["stat.members"], s.Members, (string?)null))
-        @await Html.PartialAsync("_StatTile", (T["stat.buses"], s.Buses, (string?)null))
-        @await Html.PartialAsync("_StatTile", (T["stat.seats"], s.Seats, (string?)T.F("stat.free_seats", Math.Max(0, s.Seats - s.Assigned))))
-        @await Html.PartialAsync("_StatTile", (T["stat.riders"], s.Assigned, (string?)null))
-        @await Html.PartialAsync("_StatTile", (T["stat.unassigned"], s.Unassigned, (string?)null))
-        @await Html.PartialAsync("_StatTile", (T["stat.link_opened"], s.LinkOpened, (string?)T.F("stat.plans_and_clicks", s.PlanCreated, s.JoinClicked)))
+    <div class="stats">
+        <partial name="_Stat" model="@(("users", T["stat.members"], s.Members, (string?)null, (string?)null))" />
+        <partial name="_Stat" model="@(("bus", T["stat.buses"], s.Buses, (string?)null, "info"))" />
+        <partial name="_Stat" model="@(("seat", T["stat.seats"], s.Seats, (string?)T.F("stat.free_seats", Math.Max(0, s.Seats - s.Assigned)), (string?)null))" />
+        <partial name="_Stat" model="@(("check", T["stat.riders"], s.Assigned, (string?)null, (string?)null))" />
+        <partial name="_Stat" model="@(("alert", T["stat.unassigned"], s.Unassigned, (string?)null, s.Unassigned > 0 ? "warn" : null))" />
+        <partial name="_Stat" model="@(("link", T["stat.link_opened"], s.LinkOpened, (string?)T.F("stat.plans_and_clicks", s.PlanCreated, s.JoinClicked), "accent"))" />
     </div>
-    <div class="row g-3">
-        <div class="col-md-7"><div class="card h-100"><div class="card-body">
-            <h2 class="h5">@T["agency.share_link"]</h2>
-            @if (!Model.CanPublish) { <div class="alert alert-warning py-2">@T["agency.link_after_verify"]</div> }
-            <div class="input-group mb-2"><input class="form-control" id="public-url" value="@Model.PublicUrl" readonly dir="ltr" /><button type="button" class="btn btn-outline-secondary js-copy" data-target="#public-url" data-done="@T["common.copied"]">@T["common.copy"]</button></div>
-            <a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=@Uri.EscapeDataString(T.F("agency.share_text", t.Title, Model.PublicUrl))">@T["agency.share_whatsapp"]</a>
-            <hr />
-            <h3 class="h6">@T["field.join_code"]</h3>
+    <div class="grid-side">
+        <div class="card"><div class="card-header"><h2>@T["agency.share_link"]</h2></div><div class="card-body d-grid gap-3">
+            @if (!Model.CanPublish) { <div class="alert alert-warning mb-0"><partial name="_Icon" model="@("alert")" /><div>@T["agency.link_after_verify"]</div></div> }
+            <div class="input-group"><input class="form-control" id="public-url" value="@Model.PublicUrl" readonly dir="ltr" /><button type="button" class="btn js-copy" data-target="#public-url" data-done="✓ @T["common.copied"]"><partial name="_Icon" model="@("copy")" /><span class="js-copy-label">@T["common.copy"]</span></button></div>
+            <div><a class="btn btn-riflo" target="_blank" rel="noopener" href="https://wa.me/?text=@Uri.EscapeDataString(T.F("agency.share_text", t.Title, Model.PublicUrl))"><partial name="_Icon" model="@("chat")" />@T["agency.share_whatsapp"]</a></div>
+            <div class="section-box">
+            <h3 class="section-title">@T["field.join_code"]</h3>
             @if (t.JoinCode is null) { <p class="text-muted small mb-0">@T["agency.code_by_admin"]</p> }
             else
             {
-                <p class="mb-1"><code class="fs-4">@t.JoinCode</code></p>
+                <p class="mb-1"><code class="code-big" dir="ltr">@t.JoinCode</code></p>
                 @if (t.WelcomeMessage is not null) { <div class="small"><strong>@T["field.welcome"]:</strong> @t.WelcomeMessage</div> }
                 <p class="small text-muted mt-1 mb-0">@T["agency.code_share_help"]</p>
             }
-        </div></div></div>
-        <div class="col-md-5"><div class="card h-100"><div class="card-body text-center">
-            <h2 class="h5">QR</h2>
-            <img class="img-fluid qr" src="/agency/trips/@t.Id/qr.png" alt="@T["agency.qr_alt"]" width="260" height="260" />
-            <div><a class="btn btn-outline-secondary btn-sm mt-2" href="/agency/trips/@t.Id/qr.png" download="riflo-@(t.Id).png">@T["agency.download_qr"]</a></div>
-        </div></div></div>
+            </div>
+        </div></div>
+        <div class="card"><div class="card-header"><h2>QR</h2></div><div class="card-body text-center">
+            <img class="img-fluid qr" src="/agency/trips/@t.Id/qr.png" alt="@T["agency.qr_alt"]" width="240" height="240" />
+            <div><a class="btn mt-2" href="/agency/trips/@t.Id/qr.png" download="riflo-@(t.Id).png"><partial name="_Icon" model="@("download")" />@T["agency.download_qr"]</a></div>
+        </div></div>
     </div>
 }
 else if (tab == "programme")
 {
-    <div class="row g-4">
-        <div class="col-lg-6">
-            <h2 class="h5">@T["campaign.programme"]</h2>
-            @if (t.Events.Count == 0) { <p class="text-muted">@T["programme.empty"]</p> }
+    <div class="grid-2">
+        <div>
+            @if (t.Events.Count == 0) { <div class="card"><div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("calendar")" /></div><h3>@T["programme.empty"]</h3><p class="mb-0">@T["agency.programme_effect"]</p></div></div> }
             @foreach (var e in t.Events.OrderBy(e => e.EventDate).ThenBy(e => e.StartMinute))
             {
                 <div class="card mb-2"><div class="card-body py-2">
                     <div class="d-flex justify-content-between gap-2">
                         <div>
-                            <div class="fw-semibold">@T["event." + e.EventType]@(string.IsNullOrEmpty(e.Note) ? "" : " — " + e.Note)</div>
+                            <div class="cell-title">@T["event." + e.EventType]@(string.IsNullOrEmpty(e.Note) ? "" : " — " + e.Note)</div>
                             <div class="small text-muted">@T.Date(e.EventDate) · <span dir="ltr">@RequestText.Hm(e.StartMinute)–@(e.EndMinute == 1440 ? "24:00" : RequestText.Hm(e.EndMinute))</span></div>
-                            @foreach (var p in e.Places) { <span class="badge bg-light text-dark border me-1">@(placeMap.TryGetValue(p.PlaceId, out var pl) ? pl.Text(T.Lang).Name : p.PlaceId)</span> }
+                            @foreach (var p in e.Places) { <span class="pill me-1">@(placeMap.TryGetValue(p.PlaceId, out var pl) ? pl.Text(T.Lang).Name : p.PlaceId)</span> }
                             @foreach (var c in e.CustomPlaces)
                             {
-                                <span class="badge bg-info text-dark me-1">📍 @c.Name</span>
+                                <span class="pill pill-info me-1">@c.Name</span>
                                 <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/events/@e.Id/custom/@c.Id/delete" class="d-inline"><button class="btn btn-link btn-sm p-0 text-danger" aria-label="@T["common.remove"] @c.Name">×</button></form>
                             }
                         </div>
@@ -83,9 +86,8 @@ else if (tab == "programme")
                 </div></div>
             }
         </div>
-        <div class="col-lg-6">
-            <div class="card"><div class="card-body">
-                <h2 class="h5">@T["agency.add_event"]</h2>
+        <div>
+            <div class="card"><div class="card-header"><h2>@T["agency.add_event"]</h2></div><div class="card-body">
                 <partial name="_EventForm" model="(t, (LockedEventRow?)null, Model.Places, dates)" />
             </div></div>
             <p class="small text-muted mt-2">@T["agency.programme_effect"]</p>
@@ -94,36 +96,39 @@ else if (tab == "programme")
 }
 else if (tab == "buses")
 {
-    <div class="row g-4">
-        <div class="col-lg-7">
-            @if (t.Buses.Count == 0) { <p class="text-muted">@T["agency.no_buses"]</p> }
+    <div class="grid-side">
+        <div class="d-grid gap-2 align-content-start">
+            @if (t.Buses.Count == 0) { <div class="card"><div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("bus")" /></div><h3>@T["agency.no_buses"]</h3></div></div> }
             @foreach (var b in t.Buses.OrderBy(b => b.Name))
             {
                 var riders = active.Count(m => m.BusId == b.Id);
-                <div class="card mb-2"><div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div><div class="fw-semibold">🚌 @b.Name @if (b.PlateNumber is not null) { <span class="small text-muted" dir="ltr">(@b.PlateNumber)</span> }</div>
+                <div class="card"><div class="card-body">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div><div class="cell-title">@b.Name @if (b.PlateNumber is not null) { <span class="small text-muted" dir="ltr">(@b.PlateNumber)</span> }</div>
                             <div class="small">@T.F("agency.bus_load", riders, b.Capacity)</div>
                             @if (b.DriverName is not null || b.DriverPhone is not null) { <div class="small text-muted">@T["field.driver"]: @b.DriverName <span dir="ltr">@b.DriverPhone</span></div> }
                         </div>
                         <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/buses/@b.Id/delete" class="js-confirm" data-confirm="@T["agency.delete_bus_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.delete"]</button></form>
                     </div>
-                    <progress class="w-100 mt-2" max="@b.Capacity" value="@riders">@riders / @b.Capacity</progress>
+                    <progress class="bar mt-2 @(riders >= b.Capacity ? "warn" : "")" max="@b.Capacity" value="@riders">@riders / @b.Capacity</progress>
                     <details><summary class="small">@T["common.edit"]</summary><partial name="_BusForm" model="(t.Id, (Bus?)b)" /></details>
                 </div></div>
             }
         </div>
-        <div class="col-lg-5"><div class="card"><div class="card-body"><h2 class="h5">@T["agency.add_bus"]</h2><partial name="_BusForm" model="(t.Id, (Bus?)null)" /></div></div></div>
+        <div><div class="card"><div class="card-header"><h2>@T["agency.add_bus"]</h2></div><div class="card-body"><partial name="_BusForm" model="(t.Id, (Bus?)null)" /></div></div></div>
     </div>
 }
 else
 {
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/auto-assign"><button class="btn btn-riflo btn-sm" disabled="@(t.Buses.Count == 0)">@T["agency.auto_assign"]</button></form>
-        <a class="btn btn-outline-secondary btn-sm" href="/agency/trips/@t.Id/riders.csv">@T["agency.export_riders"]</a>
-        <span class="small text-muted align-self-center">@T.F("agency.riders_summary", s.Assigned, s.Unassigned, s.Seats)</span>
+    <div class="card">
+    <div class="card-header">
+        <span class="cell-sub">@T.F("agency.riders_summary", s.Assigned, s.Unassigned, s.Seats)</span>
+        <div class="actions">
+            <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/auto-assign"><button class="btn btn-riflo btn-sm" disabled="@(t.Buses.Count == 0)"><partial name="_Icon" model="@("bus")" />@T["agency.auto_assign"]</button></form>
+            <a class="btn btn-sm" href="/agency/trips/@t.Id/riders.csv"><partial name="_Icon" model="@("download")" />@T["agency.export_riders"]</a>
+        </div>
     </div>
-    @if (active.Count == 0) { <p class="text-muted">@T["agency.no_members"]</p> }
+    @if (active.Count == 0) { <div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("users")" /></div><h3>@T["agency.no_members"]</h3></div> }
     else
     {
         <div class="table-responsive"><table class="table align-middle">
@@ -132,15 +137,15 @@ else
             @foreach (var m in active)
             {
                 <tr>
-                    <td>@m.User!.DisplayName</td><td dir="ltr">@m.User.UserName</td><td class="small" dir="ltr">@m.JoinedAt.ToString("yyyy-MM-dd")</td>
+                    <td class="cell-title">@m.User!.DisplayName</td><td class="cell-sub" dir="ltr">@m.User.UserName</td><td class="small" dir="ltr">@m.JoinedAt.ToString("yyyy-MM-dd")</td>
                     <td>
                         <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/bus" class="d-flex gap-1">
                             <label class="visually-hidden" for="bus-@m.Id">@T["pilgrim.my_bus"]</label>
-                            <select class="form-select form-select-sm js-autosubmit" id="bus-@m.Id" name="busId">
+                            <select class="form-select js-autosubmit" id="bus-@m.Id" name="busId">
                                 <option value="">@T["agency.no_bus"]</option>
                                 @foreach (var b in t.Buses.OrderBy(b => b.Name)) { <option value="@b.Id" selected="@(m.BusId == b.Id)">@b.Name (@active.Count(x => x.BusId == b.Id)/@b.Capacity)</option> }
                             </select>
-                            <noscript><button class="btn btn-sm btn-outline-secondary">@T["common.save"]</button></noscript>
+                            <noscript><button class="btn btn-sm btn">@T["common.save"]</button></noscript>
                         </form>
                     </td>
                     <td><form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/remove" class="js-confirm" data-confirm="@T["agency.remove_member_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.remove"]</button></form></td>
@@ -149,4 +154,5 @@ else
             </tbody>
         </table></div>
     }
+    </div>
 }

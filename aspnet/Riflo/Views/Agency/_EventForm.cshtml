@@ -5,24 +5,24 @@
 }
 <form method="post" asp-antiforgery="true" action="/agency/trips/@Model.Trip.Id/events" class="row g-2 mt-1">
     <input type="hidden" name="Id" value="@(e?.Id ?? 0)" />
-    <div class="col-sm-6"><label class="form-label small" for="ev-date-@key">@T["field.date"]</label>
-        <select class="form-select form-select-sm" id="ev-date-@key" name="EventDate">@foreach (var d in Model.Dates) { <option value="@d.ToString("yyyy-MM-dd")" selected="@(e?.EventDate == d)">@T.Date(d)</option> }</select></div>
-    <div class="col-sm-6"><label class="form-label small" for="ev-type-@key">@T["field.event_type"]</label>
-        <select class="form-select form-select-sm" id="ev-type-@key" name="EventType">@foreach (var ty in LockedEvent.Types) { <option value="@ty" selected="@(e?.EventType == ty)">@T["event." + ty]</option> }</select></div>
-    <div class="col-6"><label class="form-label small" for="ev-start-@key">@T["field.from"]</label><input class="form-control form-control-sm" type="time" id="ev-start-@key" name="Start" value="@(e is null ? "08:00" : RequestText.Hm(e.StartMinute))" required /></div>
-    <div class="col-6"><label class="form-label small" for="ev-end-@key">@T["field.to"]</label><input class="form-control form-control-sm" type="time" id="ev-end-@key" name="End" value="@(e is null ? "12:00" : RequestText.Hm(e.EndMinute))" required /></div>
-    <div class="col-12"><label class="form-label small" for="ev-note-@key">@T["field.note"]</label><input class="form-control form-control-sm" id="ev-note-@key" name="Note" value="@e?.Note" maxlength="120" placeholder="@T["help.event_note"]" /></div>
-    <div class="col-12"><label class="form-label small" for="ev-places-@key">@T["programme.places"]</label>
-        <select class="form-select form-select-sm" id="ev-places-@key" name="PlaceIds" multiple size="6">
+    <div class="col-sm-6"><label class="form-label" for="ev-date-@key">@T["field.date"]</label>
+        <select class="form-select" id="ev-date-@key" name="EventDate">@foreach (var d in Model.Dates) { <option value="@d.ToString("yyyy-MM-dd")" selected="@(e?.EventDate == d)">@T.Date(d)</option> }</select></div>
+    <div class="col-sm-6"><label class="form-label" for="ev-type-@key">@T["field.event_type"]</label>
+        <select class="form-select" id="ev-type-@key" name="EventType">@foreach (var ty in LockedEvent.Types) { <option value="@ty" selected="@(e?.EventType == ty)">@T["event." + ty]</option> }</select></div>
+    <div class="col-6"><label class="form-label" for="ev-start-@key">@T["field.from"]</label><input class="form-control" type="time" id="ev-start-@key" name="Start" value="@(e is null ? "08:00" : RequestText.Hm(e.StartMinute))" required /></div>
+    <div class="col-6"><label class="form-label" for="ev-end-@key">@T["field.to"]</label><input class="form-control" type="time" id="ev-end-@key" name="End" value="@(e is null ? "12:00" : RequestText.Hm(e.EndMinute))" required /></div>
+    <div class="col-12"><label class="form-label" for="ev-note-@key">@T["field.note"]</label><input class="form-control" id="ev-note-@key" name="Note" value="@e?.Note" maxlength="120" placeholder="@T["help.event_note"]" /></div>
+    <div class="col-12"><label class="form-label" for="ev-places-@key">@T["programme.places"]</label>
+        <select class="form-select" id="ev-places-@key" name="PlaceIds" multiple size="6">
             @foreach (var g in Model.Places.GroupBy(p => p.Category))
             {
                 <optgroup label="@T["cat." + g.Key]">@foreach (var p in g.OrderBy(p => p.Text(T.Lang).Name)) { <option value="@p.Id" selected="@chosen.Contains(p.Id)">@p.Text(T.Lang).Name</option> }</optgroup>
             }
         </select><div class="form-text">@T["help.multi_select"]</div></div>
     <fieldset class="col-12 border rounded p-2"><legend class="small float-none w-auto px-1 mb-0">@T["agency.custom_place"]</legend>
-        <input class="form-control form-control-sm mb-1" name="CustomName" maxlength="80" placeholder="@T["agency.custom_place_name"]" aria-label="@T["agency.custom_place_name"]" />
+        <input class="form-control mb-1" name="CustomName" maxlength="80" placeholder="@T["agency.custom_place_name"]" aria-label="@T["agency.custom_place_name"]" />
         <div class="map-picker map-picker-sm" data-lat="#cl-@key" data-lng="#cg-@key" data-empty="true" aria-label="@T["agency.custom_place_map"]"></div>
-        <div class="row g-1 mt-1"><div class="col-6"><input class="form-control form-control-sm" id="cl-@key" name="CustomLat" dir="ltr" placeholder="@T["field.lat"]" aria-label="@T["field.lat"]" /></div><div class="col-6"><input class="form-control form-control-sm" id="cg-@key" name="CustomLng" dir="ltr" placeholder="@T["field.lng"]" aria-label="@T["field.lng"]" /></div></div>
+        <div class="row g-1 mt-1"><div class="col-6"><input class="form-control" id="cl-@key" name="CustomLat" dir="ltr" placeholder="@T["field.lat"]" aria-label="@T["field.lat"]" /></div><div class="col-6"><input class="form-control" id="cg-@key" name="CustomLng" dir="ltr" placeholder="@T["field.lng"]" aria-label="@T["field.lng"]" /></div></div>
         <div class="form-text">@T["help.custom_place"]</div>
     </fieldset>
     <div class="col-12"><button class="btn btn-riflo btn-sm">@T["common.save"]</button></div>

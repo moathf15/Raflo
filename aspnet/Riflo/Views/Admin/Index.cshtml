@@ -1,20 +1,49 @@
 @model AdminDashboard
 @{ ViewData["Title"] = T["nav.dashboard"]; }
-<h1 class="h3 mb-3">@T["admin.title"]</h1>
-@if (Model.AgenciesPending > 0) { <div class="alert alert-warning">@T.F("admin.pending_alert", Model.AgenciesPending) <a href="/admin/agencies?status=Pending">@T["common.review"]</a></div> }
-<div class="row g-3 mb-4">
-    @await Html.PartialAsync("_StatTile", (T["stat.users"], Model.Users, (string?)T.F("stat.of_them_pilgrims", Model.Pilgrims)))
-    @await Html.PartialAsync("_StatTile", (T["nav.agencies"], Model.Agencies, (string?)T.F("stat.verified_pending", Model.AgenciesVerified, Model.AgenciesPending)))
-    @await Html.PartialAsync("_StatTile", (T["stat.trips"], Model.Trips, (string?)null))
-    @await Html.PartialAsync("_StatTile", (T["stat.members"], Model.Members, (string?)null))
-    @await Html.PartialAsync("_StatTile", (T["stat.buses"], Model.Buses, (string?)T.F("stat.seats_n", Model.Seats)))
-    @await Html.PartialAsync("_StatTile", (T["stat.plans"], Model.Plans, (string?)null))
-    @await Html.PartialAsync("_StatTile", (T["nav.places"], Model.Places, (string?)T.F("stat.published_n", Model.PlacesPublished)))
-    @await Html.PartialAsync("_StatTile", (T["nav.licenses"], Model.LicensedCompanies, (string?)null))
-    @foreach (var (type, count) in Model.Events) { @await Html.PartialAsync("_StatTile", (T["counter." + type], count, (string?)null)) }
+<div class="page-head">
+    <div><h1>@T["admin.title"]</h1><p>@T["shell.signed_in_as"] @User.FindFirst("display")?.Value</p></div>
+    <div class="page-head__actions">
+        <a class="btn btn-riflo" href="/admin/trip-codes"><partial name="_Icon" model="@("key")" />@T["tripcode.new"]</a>
+        <a class="btn" href="/admin/agencies?status=Pending"><partial name="_Icon" model="@("building")" />@T["common.review"]</a>
+    </div>
 </div>
-<div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/agencies.csv">@T["admin.export_agencies"]</a>
-    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/trips.csv">@T["admin.export_trips"]</a>
-    <a class="btn btn-outline-secondary btn-sm" href="/admin/export/places.csv">@T["admin.export_places"]</a>
+@if (Model.AgenciesPending > 0)
+{
+    <div class="alert alert-warning"><partial name="_Icon" model="@("alert")" /><div>@T.F("admin.pending_alert", Model.AgenciesPending) <a href="/admin/agencies?status=Pending">@T["common.review"]</a></div></div>
+}
+<div class="stats stats--4">
+    <partial name="_Stat" model="@(("users", T["stat.users"], Model.Users, (string?)T.F("stat.of_them_pilgrims", Model.Pilgrims), (string?)null))" />
+    <partial name="_Stat" model="@(("building", T["nav.agencies"], Model.Agencies, (string?)T.F("stat.verified_pending", Model.AgenciesVerified, Model.AgenciesPending), Model.AgenciesPending > 0 ? "warn" : null))" />
+    <partial name="_Stat" model="@(("calendar", T["stat.trips"], Model.Trips, (string?)null, "accent"))" />
+    <partial name="_Stat" model="@(("user", T["stat.members"], Model.Members, (string?)null, (string?)null))" />
+    <partial name="_Stat" model="@(("bus", T["stat.buses"], Model.Buses, (string?)T.F("stat.seats_n", Model.Seats), "info"))" />
+    <partial name="_Stat" model="@(("route", T["stat.plans"], Model.Plans, (string?)null, (string?)null))" />
+    <partial name="_Stat" model="@(("pin", T["nav.places"], Model.Places, (string?)T.F("stat.published_n", Model.PlacesPublished), (string?)null))" />
+    <partial name="_Stat" model="@(("shield", T["nav.licenses"], Model.LicensedCompanies, (string?)null, (string?)null))" />
+</div>
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h2>@T["admin.events_title"]</h2></div>
+        <div class="card-body">
+            @if (Model.Events.Count == 0) { <p class="text-muted mb-0">—</p> }
+            else
+            {
+                var max = Math.Max(1, Model.Events.Max(e => e.Count));
+                <div class="d-grid gap-2">
+                @foreach (var (type, count) in Model.Events.OrderByDescending(e => e.Count))
+                {
+                    <div><div class="d-flex justify-content-between small"><span>@T["counter." + type]</span><strong>@count</strong></div><progress class="bar mt-1" value="@count" max="@max"></progress></div>
+                }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2>@T["admin.exports"]</h2></div>
+        <div class="card-body d-grid gap-2">
+            <a class="btn justify-content-start" href="/admin/export/agencies.csv"><partial name="_Icon" model="@("download")" />@T["admin.export_agencies"]</a>
+            <a class="btn justify-content-start" href="/admin/export/trips.csv"><partial name="_Icon" model="@("download")" />@T["admin.export_trips"]</a>
+            <a class="btn justify-content-start" href="/admin/export/places.csv"><partial name="_Icon" model="@("download")" />@T["admin.export_places"]</a>
+        </div>
+    </div>
 </div>

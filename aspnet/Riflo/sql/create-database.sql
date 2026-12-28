@@ -219,6 +219,25 @@ CREATE TABLE dbo.AgencyTripEvents (
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AgencyTripEvents_Trip')
 CREATE INDEX IX_AgencyTripEvents_Trip ON dbo.AgencyTripEvents (TripId, EventType);
 
+/* ---------- trip-creation codes: a campaign creates a trip only with a code the admin issued ---------- */
+-- Only a SHA-256 hash of each code is stored (the admin sees the code once, when it is made), with its last 4 characters
+-- to tell codes apart. One code = one trip. AgencyId set: only that campaign may use it.
+IF OBJECT_ID(N'dbo.TripCreationCodes', N'U') IS NULL
+CREATE TABLE dbo.TripCreationCodes (
+  Id              INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_TripCreationCodes PRIMARY KEY,
+  CodeHash        CHAR(64)      NOT NULL CONSTRAINT UQ_TripCreationCodes_Hash UNIQUE,
+  Hint            NVARCHAR(4)   NOT NULL,
+  AgencyId        INT           NULL CONSTRAINT FK_TripCreationCodes_Agency REFERENCES dbo.Agencies (Id),
+  Note            NVARCHAR(200) NULL,
+  CreatedByUserId INT           NOT NULL CONSTRAINT FK_TripCreationCodes_By REFERENCES dbo.Users (Id),
+  CreatedAt       DATETIME2(0)  NOT NULL CONSTRAINT DF_TripCreationCodes_Created DEFAULT (SYSUTCDATETIME()),
+  ExpiresAt       DATETIME2(0)  NULL,
+  UsedAt          DATETIME2(0)  NULL,
+  UsedByAgencyId  INT           NULL CONSTRAINT FK_TripCreationCodes_UsedBy REFERENCES dbo.Agencies (Id),
+  UsedTripId      INT           NULL CONSTRAINT FK_TripCreationCodes_Trip REFERENCES dbo.AgencyTrips (Id) ON DELETE SET NULL,
+  RevokedAt       DATETIME2(0)  NULL
+);
+
 /* ---------- pilgrims' own plans ---------- */
 IF OBJECT_ID(N'dbo.PilgrimPlans', N'U') IS NULL
 CREATE TABLE dbo.PilgrimPlans (

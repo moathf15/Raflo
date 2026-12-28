@@ -1,0 +1,9 @@
+@{ var here = Context.Request.Path + Context.Request.QueryString; }
+<form method="post" asp-antiforgery="true" action="/account/lang" class="d-flex align-items-center">
+    <input type="hidden" name="returnUrl" value="@here" />
+    <label class="visually-hidden" for="lang-select">@T["nav.language"]</label>
+    <select id="lang-select" name="lang" class="form-select form-select-sm js-autosubmit">
+        @foreach (var l in Texts.Languages) { <option value="@l" selected="@(l == T.Lang)">@Texts.LanguageNames[l]</option> }
+    </select>
+    <noscript><button class="btn btn-sm">@T["common.ok"]</button></noscript>
+</form>

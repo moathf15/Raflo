@@ -99,6 +99,32 @@ namespace Riflo.Controllers
         public async Task<IActionResult> SaveCode(int tripId, string code, string? welcomeMessage, bool clear = false) =>
             await AfterChange(await Api.PostAsync($"api/Admin/Codes/{tripId}", new JoinCodeRequest(code, welcomeMessage, clear)), nameof(Codes));
 
+        // trip-creation codes: a campaign creates a trip only with one of these (single use, shown once)
+        [HttpGet("trip-codes")]
+        public async Task<IActionResult> TripCodes()
+        {
+            var r = await Api.GetAsync<AdminTripCodesPage>("api/Admin/TripCodes");
+            return await StopAsync(r) ?? View(r.Data);
+        }
+
+        [HttpPost("trip-codes")]
+        public async Task<IActionResult> NewTripCodes(int? agencyId, string? note, int? days, int count = 1)
+        {
+            var r = await Api.PostAsync("api/Admin/TripCodes", new TripCodeRequest(agencyId, note, days, count));
+            if (r.Status != HttpStatusCode.BadRequest && await StopAsync(r) is { } stop) return stop;
+            if (r.Ok)
+            {
+                // shown on the next page only: the database keeps their hashes, not the codes
+                // (the page's own card says "codes created", so no flash message on top of it)
+                TempData["newCodes"] = string.Join("\n", r.Body.GetProperty("data").EnumerateArray().Select(x => x.GetString()));
+            }
+            else Flash(r.Message ?? "err.save", "danger");
+            return RedirectToAction(nameof(TripCodes));
+        }
+
+        [HttpPost("trip-codes/{id:int}/revoke")]
+        public async Task<IActionResult> RevokeTripCode(int id) => await AfterChange(await Api.PostAsync($"api/Admin/TripCodes/{id}/Revoke"), nameof(TripCodes));
+
         [HttpGet("places")]
         public async Task<IActionResult> Places(string? status)
         {

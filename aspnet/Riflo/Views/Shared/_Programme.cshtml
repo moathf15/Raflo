@@ -6,17 +6,21 @@
 }
 else
 {
-    <ol class="list-group list-group-numbered">
-        @foreach (var e in events)
+    <ol class="prog">
+        @foreach (var g in events.GroupBy(e => e.EventDate))
         {
-            <li class="list-group-item d-flex flex-column flex-sm-row gap-2">
-                <div class="flex-grow-1">
-                    <div class="fw-semibold">@T["event." + e.EventType]@(string.IsNullOrEmpty(e.Note) ? "" : " — " + e.Note)</div>
-                    <div class="small text-muted">@T.Date(e.EventDate) · <span dir="ltr">@RequestText.Hm(e.StartMinute)–@(e.EndMinute == 1440 ? "24:00" : RequestText.Hm(e.EndMinute))</span></div>
-                    @{ var names = e.Places.Select(p => Model.Places.TryGetValue(p.PlaceId, out var pl) ? pl.Text(T.Lang).Name : p.PlaceId).Concat(e.CustomPlaces.Select(c => c.Name)).ToList(); }
-                    @if (names.Count > 0) { <div class="small">@T["programme.places"]: @string.Join(T.Lang is "ar" or "ur" ? "، " : ", ", names)</div> }
-                </div>
-            </li>
+            <li class="prog__day">@T.Date(g.Key)</li>
+            @foreach (var e in g)
+            {
+                var names = e.Places.Select(p => Model.Places.TryGetValue(p.PlaceId, out var pl) ? pl.Text(T.Lang).Name : p.PlaceId).Concat(e.CustomPlaces.Select(c => c.Name)).ToList();
+                <li class="prog__item">
+                    <span class="prog__time" dir="ltr">@RequestText.Hm(e.StartMinute)<small>@(e.EndMinute == 1440 ? "24:00" : RequestText.Hm(e.EndMinute))</small></span>
+                    <div>
+                        <div class="cell-title">@T["event." + e.EventType]@(string.IsNullOrEmpty(e.Note) ? "" : " — " + e.Note)</div>
+                        @if (names.Count > 0) { <div class="cell-sub">@string.Join(T.Lang is "ar" or "ur" ? "، " : ", ", names)</div> }
+                    </div>
+                </li>
+            }
         }
     </ol>
 }

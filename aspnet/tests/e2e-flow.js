@@ -1,10 +1,10 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const B = 'http://localhost:5080';
-const S = process.env.RIFLO_E2E_DIR || '.'; // folder with a .admin file holding the admin password
-const adminPass = fs.readFileSync(S + '/.admin', 'utf8').trim();
+const S = __dirname;
+const adminPass = process.env.RIFLO_ADMIN_PASSWORD;
 const run = Date.now().toString(36).slice(-5);
-const shots = S + '/shots/'; fs.mkdirSync(shots, { recursive: true });
+const shots = S + '/e2e/shots/';
 const log = (...a) => console.log(...a);
 function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok -', msg); }
 
@@ -19,7 +19,7 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
     p.on('pageerror', e => errors.push(e.message));
     return p;
   };
-  const login = async (p, u, pw) => { await p.goto(B + '/account/login'); await p.fill('#UserName', u); await p.fill('#Password', pw); await Promise.all([p.waitForNavigation(), p.click('form[action="/account/login"] button')]); };
+  const login = async (p, u, pw) => { await p.goto(B + '/account/login'); await p.fill('#UserName', u); await p.fill('#Password', pw); await Promise.all([p.waitForNavigation(), p.click('form[action="/account/login"] button.btn-riflo')]); };
 
   // 1) Admin adds a licensed company to the registry.
   const admin = await ctx('ar');
@@ -36,18 +36,33 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   await ag.goto(B + '/account/register?kind=Agency');
   await ag.check('#kind-agency');
   await ag.fill('#UserName', 'riflo.admin');
-  await ag.waitForFunction(() => document.querySelector('#username-status').classList.contains('text-danger'));
+  await ag.waitForFunction(() => document.querySelector('#username-status').classList.contains('bad'));
   must(true, 'live check: taken user name flagged');
   await ag.fill('#UserName', 'alnoor' + run);
-  await ag.waitForFunction(() => document.querySelector('#username-status').classList.contains('text-success'));
+  await ag.waitForFunction(() => document.querySelector('#username-status').classList.contains('good'));
   must(true, 'live check: free user name accepted');
-  await ag.fill('#DisplayName', 'مكتب النور'); await ag.fill('#Password', 'Noor12345'); await ag.fill('#ConfirmPassword', 'Noor12345');
+  await ag.fill('#DisplayName', 'مكتب النور');
+  // Password rules tick live; a confirmation that does not match turns red; the "still needed" list counts down.
+  await ag.fill('#Password', 'noor');
+  must(await ag.locator('#Password-rules li[data-rule=len].bad').count() === 1 && await ag.locator('#Password-rules li[data-rule=letter].ok').count() === 1, 'password rules: too short flagged, letter ticked');
+  await ag.fill('#Password', 'Noor12345');
+  must(await ag.locator('#Password-rules li.ok').count() === 3, 'password rules all met');
+  await ag.fill('#ConfirmPassword', 'Noor1234');
+  must(await ag.locator('#ConfirmPassword.is-invalid').count() === 1 && await ag.locator('#ConfirmPassword-msg.bad').count() === 1, 'confirmation that does not match is red while typing');
+  await ag.screenshot({ path: shots + 'register-mismatch-ar.png', fullPage: true });
+  const before = await ag.locator('.js-todo-count').textContent();
+  // Submitting now is stopped on the client and points at what is missing.
+  await ag.click('form.js-register > button');
+  must(ag.url().includes('/account/register'), 'incomplete form is not sent');
+  await ag.fill('#ConfirmPassword', 'Noor12345');
+  must(await ag.locator('#ConfirmPassword.is-valid').count() === 1 && await ag.locator('.js-todo li[data-todo=match].ok').count() === 1, 'matching confirmation turns green and is ticked off (' + before + ' left before)');
   await ag.fill('#AgencyNameAr', 'النور للعمرة'); await ag.fill('#AgencyNameEn', 'Al Noor Umrah');
   await ag.fill('#LicenseNumber', lic);
-  await ag.waitForFunction(() => document.querySelector('#license-status').classList.contains('text-success'));
+  await ag.waitForFunction(() => document.querySelector('#license-status').classList.contains('good'));
   must(true, 'live licence check finds the registry entry');
   await ag.fill('#CrNumber', '4030000000');
   await ag.check('#AcceptTerms');
+  must(await ag.locator('.todo.done').count() === 1, 'everything needed is done: the list turns green');
   await ag.screenshot({ path: shots + 'register-agency-ar.png', fullPage: true });
   await Promise.all([ag.waitForNavigation(), ag.click('form.js-register button[type=submit], form.js-register > button')]);
   must(ag.url().endsWith('/agency'), 'agency lands on its dashboard');
@@ -58,16 +73,41 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   await ag.fill('#GuideWhatsApp', '0551234567'); await ag.fill('#BookingWhatsApp', '+966 55 765 4321');
   await Promise.all([ag.waitForNavigation(), ag.click('form[action="/agency/settings"] button')]);
 
-  // 3) New trip with a Google Maps link for the hotel.
+  // 3) A trip needs a code from the admin. The admin makes one; it is shown once.
+  await admin.goto(B + '/admin/trip-codes');
+  await admin.fill('#note', 'النور ' + run);
+  await Promise.all([admin.waitForNavigation(), admin.click('form[action="/admin/trip-codes"] button')]);
+  const tripCode = (await admin.locator('.new-code code').first().textContent()).trim();
+  must(/^RT-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(tripCode), 'admin made a trip code: ' + tripCode.slice(0, 3) + '…');
+  await admin.screenshot({ path: shots + 'admin-trip-codes-ar.png', fullPage: true });
+  await admin.reload();
+  must(!(await admin.content()).includes(tripCode), 'the code is shown only once');
+
+  // Without a valid code the trip is not created.
   await ag.goto(B + '/agency/trips/new');
-  await ag.fill('#Title', 'عمرة رجب – الفوج الأول');
-  await ag.fill('#StartDate', '2027-01-05'); await ag.fill('#EndDate', '2027-01-07');
-  await ag.fill('#HotelName', 'فندق الأنصار');
-  await ag.fill('#HotelLink', 'https://www.google.com/maps/place/x/@24.4689,39.6105,17z');
+  const fillTrip = async () => {
+    await ag.fill('#Title', 'عمرة رجب – الفوج الأول');
+    await ag.fill('#StartDate', '2027-01-05'); await ag.fill('#EndDate', '2027-01-07');
+    await ag.fill('#HotelName', 'فندق الأنصار');
+    await ag.fill('#HotelLink', 'https://www.google.com/maps/place/x/@24.4689,39.6105,17z');
+  };
+  await fillTrip();
+  await ag.fill('#CreationCode', 'rt22223333');
+  must(await ag.inputValue('#CreationCode') === 'RT-2222-3333', 'code field formats as you type');
+  await Promise.all([ag.waitForNavigation(), ag.click('form[action="/agency/trips/save"] button.btn-riflo')]);
+  must((await ag.content()).includes('alert-danger') && ag.url().endsWith('/agency/trips/save'), 'a made-up code is refused');
+  await ag.screenshot({ path: shots + 'agency-trip-code-refused-ar.png', fullPage: true });
+
+  // With the admin's code it works.
+  await ag.goto(B + '/agency/trips/new');
+  await fillTrip();
+  await ag.fill('#CreationCode', tripCode.toLowerCase());
   must((await ag.inputValue('#HotelLat')).startsWith('24.4689'), 'Google Maps link fills the hotel point');
   await Promise.all([ag.waitForNavigation(), ag.click('form[action="/agency/trips/save"] button.btn-riflo')]);
   const tripUrl = ag.url().split('?')[0];
-  must(/\/agency\/trips\/\d+$/.test(tripUrl), 'trip created');
+  must(/\/agency\/trips\/\d+$/.test(tripUrl), 'trip created with the admin code');
+  await admin.goto(B + '/admin/trip-codes');
+  must((await admin.content()).includes('عمرة رجب'), 'admin sees which trip used the code');
   const tripId = tripUrl.split('/').pop();
 
   // Programme: bus on day 2, 08:00–12:00, Quba + Uhud martyrs, plus a custom place.
@@ -164,7 +204,7 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   await ag.screenshot({ path: shots + 'agency-riders-ar.png', fullPage: true });
   await ag.goto(B + '/agency');
   await ag.screenshot({ path: shots + 'agency-dashboard-ar.png', fullPage: true });
-  const stat = await ag.locator('.stat-value').allTextContents();
+  const stat = await ag.locator('.stat__value').allTextContents();
   must(stat[1] === '3' && stat[2] === '2' && stat[3] === '41' && stat[4] === '3' && stat[5] === '0', 'dashboard counts: members 3, buses 2, seats 41, riders 3, unassigned 0 → ' + stat.join('/'));
   // Pilgrim sees the bus.
   await ur.goto(B + '/me');
@@ -186,6 +226,18 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   await admin.screenshot({ path: shots + 'admin-agencies-ar.png', fullPage: true });
   await admin.goto(B + '/admin');
   await admin.screenshot({ path: shots + 'admin-dashboard-ar.png', fullPage: true });
+
+  // Phone width: the panel's sidebar opens from the menu button.
+  await ag.setViewportSize({ width: 390, height: 844 });
+  await ag.goto(B + '/agency');
+  must(!(await ag.locator('#sidebar').isVisible()) || (await ag.locator('#sidebar').boundingBox()).x >= 390 || (await ag.locator('#sidebar').boundingBox()).x + 232 <= 0, 'phone: sidebar hidden');
+  await ag.screenshot({ path: shots + 'agency-phone-ar.png', fullPage: true });
+  await ag.click('.js-nav-toggle');
+  await ag.waitForTimeout(300);
+  const sb = await ag.locator('#sidebar').boundingBox();
+  must(sb && sb.x >= 0 && sb.x + sb.width <= 391, 'phone: menu button opens the sidebar');
+  await ag.screenshot({ path: shots + 'agency-phone-menu-ar.png' });
+  await ag.setViewportSize({ width: 1280, height: 900 });
 
   // Phone width, Urdu RTL.
   await ur.setViewportSize({ width: 390, height: 844 });

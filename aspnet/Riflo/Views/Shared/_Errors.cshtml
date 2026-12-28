@@ -1,11 +1,9 @@
 @if (!ViewContext.ViewData.ModelState.IsValid)
 {
+    var errs = ViewContext.ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
     <div class="alert alert-danger" role="alert">
-        <ul class="mb-0">
-            @foreach (var e in ViewContext.ViewData.ModelState.Values.SelectMany(v => v.Errors))
-            {
-                <li>@e.ErrorMessage</li>
-            }
-        </ul>
+        <partial name="_Icon" model="@("alert")" />
+        @if (errs.Count == 1) { <div>@errs[0]</div> }
+        else { <ul class="mb-0">@foreach (var e in errs) { <li>@e</li> }</ul> }
     </div>
 }

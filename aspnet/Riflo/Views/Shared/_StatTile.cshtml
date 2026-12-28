@@ -1,6 +1,2 @@
 @model (string Label, int Value, string? Note)
-<div class="col-6 col-md-4 col-xl-2"><div class="stat card h-100"><div class="card-body">
-    <div class="stat-value">@Model.Value</div>
-    <div class="stat-label">@Model.Label</div>
-    @if (Model.Note is not null) { <div class="small text-muted">@Model.Note</div> }
-</div></div></div>
+<partial name="_Stat" model="@(("chart", Model.Label, Model.Value, Model.Note, (string?)null))" />

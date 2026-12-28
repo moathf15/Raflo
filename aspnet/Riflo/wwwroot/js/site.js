@@ -12,52 +12,163 @@
 
   $$(".js-print").forEach(b => b.addEventListener("click", () => window.print()));
 
+  // Copy: from an input (data-target) or from data-text.
   $$(".js-copy").forEach(b => b.addEventListener("click", async () => {
-    const input = $(b.dataset.target);
-    if (!input) return;
-    try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand("copy"); }
-    const old = b.textContent; b.textContent = b.dataset.done || "✓"; setTimeout(() => (b.textContent = old), 1500);
+    const input = b.dataset.target ? $(b.dataset.target) : null;
+    const text = input ? input.value : (b.dataset.text || "");
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); } catch { if (input) { input.select(); document.execCommand("copy"); } }
+    const label = $(".js-copy-label", b) || b; const old = label.textContent;
+    label.textContent = b.dataset.done || "✓"; setTimeout(() => (label.textContent = old), 1500);
   }));
 
-  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+  // Panel sidebar on phones.
+  const navBtn = $(".js-nav-toggle");
+  if (navBtn) {
+    const set = open => { document.body.classList.toggle("nav-open", open); navBtn.setAttribute("aria-expanded", String(open)); };
+    navBtn.addEventListener("click", () => set(!document.body.classList.contains("nav-open")));
+    $$(".js-nav-close").forEach(el => el.addEventListener("click", () => set(false)));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
+  }
 
-  // Registration: person or campaign, live user-name and licence checks.
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+  function msg(el, text, kind) { if (!el) return; el.textContent = text || ""; el.classList.remove("good", "bad"); if (kind) el.classList.add(kind); }
+  function mark(input, ok) { if (!input) return; input.classList.toggle("is-valid", ok === true); input.classList.toggle("is-invalid", ok === false); input.setAttribute("aria-invalid", ok === false ? "true" : "false"); }
+
+  // Show / hide password.
+  $$(".pw-toggle").forEach(b => b.addEventListener("click", () => {
+    const i = $(b.dataset.target); if (!i) return;
+    const show = i.type === "password"; i.type = show ? "text" : "password";
+    b.textContent = show ? b.dataset.hide : b.dataset.show; b.setAttribute("aria-pressed", String(show));
+  }));
+
+  // Password rules (same as the server: 8+ characters, a letter, a digit) and the confirmation, live.
+  const pwRules = v => ({ len: v.length >= 8, letter: /\p{L}/u.test(v), digit: /\p{Nd}/u.test(v) });
+  const pwOk = v => { const r = pwRules(v); return r.len && r.letter && r.digit; };
+  $$(".js-pw").forEach(pw => {
+    const box = pw.closest("form");
+    const rules = $("[data-pw-rules]", box), meter = $(".pw-meter", box);
+    const confirm = $(".js-pw-confirm", box), cmsg = confirm ? $("#" + confirm.dataset.msg) : null;
+    const update = () => {
+      const v = pw.value, r = pwRules(v);
+      if (rules) $$("li[data-rule]", rules).forEach(li => { li.classList.toggle("ok", !!r[li.dataset.rule]); li.classList.toggle("bad", v.length > 0 && !r[li.dataset.rule]); });
+      if (meter) {
+        const n = [r.len, r.letter, r.digit].filter(Boolean).length;
+        const level = v.length === 0 ? 0 : n < 2 ? 1 : (n < 3 || v.length < 10) ? 2 : 3;
+        meter.dataset.level = String(level);
+        const t = $(".pw-meter-label", box); if (t) t.textContent = level ? t.dataset["l" + level] : "";
+      }
+      mark(pw, v.length === 0 ? null : pwOk(v));
+      if (confirm) {
+        const c = confirm.value;
+        if (!c) { mark(confirm, null); msg(cmsg, "", null); }
+        else if (c === v) { mark(confirm, true); msg(cmsg, "✓ " + confirm.dataset.ok, "good"); }
+        else { mark(confirm, false); msg(cmsg, "✕ " + confirm.dataset.bad, "bad"); }
+      }
+      box.dispatchEvent(new Event("riflo:check"));
+    };
+    pw.addEventListener("input", update);
+    if (confirm) confirm.addEventListener("input", update);
+  });
+
+  // Registration: person or campaign, live user-name and licence checks, and what is still needed.
   const reg = $(".js-register");
   if (reg) {
     const agencyBox = $(".js-agency-fields", reg);
-    const sync = () => { const v = $("input[name=Kind]:checked", reg)?.value; agencyBox.hidden = v !== "Agency"; };
-    $$(".js-kind", reg).forEach(r => r.addEventListener("change", sync)); sync();
+    const isAgency = () => ($("input[name=Kind]:checked", reg) || {}).value === "Agency";
+    const state = { username: null, license: null };
+    const check = () => reg.dispatchEvent(new Event("riflo:check"));
+    const userRule = /^[A-Za-z][A-Za-z0-9._-]{2,29}$/;
 
     const u = $(".js-username", reg), us = $("#username-status");
     if (u && us) {
-      const check = debounce(async () => {
-        const v = u.value.trim(); if (!v) return;
-        us.textContent = us.dataset.checking;
+      const run = debounce(async () => {
+        const v = u.value.trim();
+        if (!v) { state.username = null; mark(u, null); msg(us, us.dataset.help, null); check(); return; }
+        if (!userRule.test(v)) { state.username = false; mark(u, false); msg(us, "✕ " + us.dataset.invalid, "bad"); check(); return; }
+        msg(us, us.dataset.checking, null);
         try {
           const r = await fetch("/api/Auth/UsernameAvailable?userName=" + encodeURIComponent(v), { headers: { Accept: "application/json" } });
           const j = await r.json();
-          us.textContent = j.available ? us.dataset.available : (us.dataset[j.reason] || us.dataset.taken);
-          us.className = "form-text " + (j.available ? "text-success" : "text-danger");
-        } catch { us.textContent = ""; }
-      }, 400);
-      u.addEventListener("input", check);
+          state.username = !!j.available; mark(u, state.username);
+          msg(us, j.available ? "✓ " + us.dataset.available : "✕ " + (us.dataset[j.reason] || us.dataset.taken), j.available ? "good" : "bad");
+        } catch { state.username = null; msg(us, "", null); }
+        check();
+      }, 350);
+      u.addEventListener("input", () => { state.username = null; run(); });
+      if (u.value) run();
     }
     const l = $(".js-license", reg), ls = $("#license-status");
     if (l && ls) {
-      const check = debounce(async () => {
-        const v = l.value.trim(); if (v.length < 3) return;
-        ls.textContent = ls.dataset.checking;
+      const run = debounce(async () => {
+        const v = l.value.trim();
+        if (v.length < 3) { state.license = null; mark(l, null); msg(ls, ls.dataset.help, null); check(); return; }
+        msg(ls, ls.dataset.checking, null);
         try {
           const r = await fetch("/api/Licenses/Check?number=" + encodeURIComponent(v), { headers: { Accept: "application/json" } });
           const j = await r.json();
-          if (j.alreadyRegistered) { ls.textContent = ls.dataset.used; ls.className = "form-text text-danger"; }
-          else if (j.found) { ls.textContent = ls.dataset.found + " " + (j.companyNameAr || ""); ls.className = "form-text text-success"; }
-          else { ls.textContent = ls.dataset.notfound; ls.className = "form-text warn-text"; }
-        } catch { ls.textContent = ""; }
-      }, 500);
-      l.addEventListener("input", check);
+          if (j.alreadyRegistered) { state.license = false; mark(l, false); msg(ls, "✕ " + ls.dataset.used, "bad"); }
+          else if (j.found) { state.license = true; mark(l, true); msg(ls, "✓ " + ls.dataset.found + " " + (j.companyNameAr || ""), "good"); }
+          else { state.license = true; mark(l, null); msg(ls, ls.dataset.notfound, null); }
+        } catch { state.license = null; msg(ls, "", null); }
+        check();
+      }, 450);
+      l.addEventListener("input", () => { state.license = null; run(); });
+      if (l.value) run();
     }
+
+    // "Still needed": one chip per missing item; submitting points at the first one.
+    const todo = $(".js-todo", reg);
+    const val = id => (($("#" + id, reg) || {}).value || "").trim();
+    const items = () => ({
+      username: state.username === true || (state.username === null && userRule.test(val("UserName"))),
+      display: val("DisplayName").length >= 2,
+      password: pwOk(($("#Password", reg) || {}).value || ""),
+      match: val("ConfirmPassword").length > 0 && $("#ConfirmPassword", reg).value === $("#Password", reg).value,
+      agency: !isAgency() || val("AgencyNameAr").length > 0,
+      license: !isAgency() || (val("LicenseNumber").length >= 3 && state.license !== false),
+      terms: !!($("#AcceptTerms", reg) || {}).checked
+    });
+    const fieldOf = { username: "UserName", display: "DisplayName", password: "Password", match: "ConfirmPassword", agency: "AgencyNameAr", license: "LicenseNumber", terms: "AcceptTerms" };
+    const render = () => {
+      if (!todo) return;
+      const it = items(); let missing = 0;
+      $$("li[data-todo]", todo).forEach(li => { const ok = it[li.dataset.todo]; li.classList.toggle("ok", ok); if (!ok && !li.hidden) missing++; });
+      todo.closest(".todo").classList.toggle("done", missing === 0);
+      const t = $(".js-todo-count", reg); if (t) t.textContent = missing === 0 ? t.dataset.ready : String(missing);
+    };
+    const sync = () => { agencyBox.hidden = !isAgency(); $$("[data-todo-agency]", reg).forEach(li => li.hidden = !isAgency()); render(); };
+    $$(".js-kind", reg).forEach(r => r.addEventListener("change", sync));
+    reg.addEventListener("riflo:check", render);
+    $$("input, select", reg).forEach(i => i.addEventListener("input", render));
+    $$("input[type=checkbox]", reg).forEach(i => i.addEventListener("change", render));
+    reg.addEventListener("submit", e => {
+      const it = items();
+      const first = Object.keys(it).find(k => !it[k]);
+      if (first) {
+        e.preventDefault();
+        const f = $("#" + fieldOf[first], reg);
+        if (f) { if (f.type !== "checkbox") mark(f, false); f.focus(); }
+        if (todo) todo.closest(".todo").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+    sync();
   }
+
+  // Simple forms with a password (first admin, change password): no submit until the rules are met.
+  $$("form.js-pw-form").forEach(f => f.addEventListener("submit", e => {
+    const pw = $(".js-pw", f), c = $(".js-pw-confirm", f);
+    if (pw && !pwOk(pw.value)) { e.preventDefault(); mark(pw, false); pw.focus(); return; }
+    if (c && pw && c.value !== pw.value) { e.preventDefault(); mark(c, false); c.focus(); }
+  }));
+
+  // Trip-creation code: upper case, dashes added as you type (RT-XXXX-XXXX).
+  $$(".js-tripcode").forEach(i => i.addEventListener("input", () => {
+    let s = i.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if (s.startsWith("RT")) s = s.slice(2);
+    s = s.slice(0, 8);
+    i.value = s.length === 0 ? "" : "RT-" + s.slice(0, 4) + (s.length > 4 ? "-" + s.slice(4) : "");
+  }));
 
   // Map pickers (Leaflet, OpenStreetMap tiles): click or drag to set the point.
   const pickers = [];

@@ -1,0 +1,9 @@
+@{
+    var flash = TempData["flash"] as string;
+    var flashText = TempData["flashText"] as string;
+    var flashKind = TempData["flashKind"] as string ?? "success";
+}
+@if (flash is not null || flashText is not null)
+{
+    <div class="alert alert-@flashKind" role="status"><partial name="_Icon" model="@(flashKind == "success" ? "check" : flashKind == "danger" ? "alert" : "info")" /><div>@(flashText ?? T[flash!])</div></div>
+}

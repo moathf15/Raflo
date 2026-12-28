@@ -1,0 +1,29 @@
+@* Sign-in, registration, first admin, password: the same dark-green page and ivory card as the HQ sign-in. *@
+<!DOCTYPE html>
+<html lang="@T.Lang" dir="@(T.Rtl ? "rtl" : "ltr")">
+<head><partial name="_Head" /></head>
+<body class="lang-@T.Lang">
+<main class="auth">
+    <div class="w-100 d-flex flex-column align-items-center">
+        <div class="auth-card@(ViewData["Wide"] is true ? " auth-card--wide" : "")">
+            <div class="auth-head">
+                <a href="/" class="brand-mark brand-mark--lg text-decoration-none" aria-label="RIFLO">R</a>
+                <h1>@ViewData["Heading"]</h1>
+                @if (ViewData["Sub"] is string sub) { <p>@sub</p> }
+            </div>
+            <partial name="_Flash" />
+            @RenderBody()
+        </div>
+        <form method="post" asp-antiforgery="true" action="/account/lang" class="auth-langs">
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            @foreach (var l in Texts.Languages)
+            {
+                <button name="lang" value="@l" aria-current="@(l == T.Lang ? "true" : "false")">@Texts.LanguageNames[l]</button>
+            }
+        </form>
+        <a class="auth-home" href="/">← @T["auth.back_home"]</a>
+    </div>
+</main>
+<partial name="_Scripts" />
+</body>
+</html>

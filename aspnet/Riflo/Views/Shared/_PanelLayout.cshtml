@@ -1,0 +1,52 @@
+@* The admin's and the campaign's panel: the same shell as the HQ panel (dark sidebar, terracotta mark, sticky top bar). *@
+@{
+    var admin = User.IsInRole(Roles.Admin);
+    var path = Context.Request.Path.Value ?? "/";
+    var display = User.FindFirst("display")?.Value ?? User.Identity?.Name ?? "";
+    var initial = display.Length > 0 ? display[..1].ToUpperInvariant() : "R";
+    string On(string href, bool exact = false) => (exact ? path.TrimEnd('/').Equals(href, StringComparison.OrdinalIgnoreCase) : path.StartsWith(href, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    var items = admin
+        ? new (string Href, string Icon, string Label, bool Exact)[] {
+            ("/admin", "grid", T["nav.dashboard"], true), ("/admin/agencies", "building", T["nav.agencies"], false),
+            ("/admin/trip-codes", "key", T["nav.trip_codes"], false), ("/admin/codes", "ticket", T["nav.codes"], false),
+            ("/admin/licenses", "shield", T["nav.licenses"], false), ("/admin/users", "users", T["nav.users"], false), ("/admin/places", "pin", T["nav.places"], false) }
+        : new (string Href, string Icon, string Label, bool Exact)[] {
+            ("/agency", "grid", T["nav.dashboard"], true), ("/agency/trips/new", "plus", T["agency.new_trip"], false), ("/agency/settings", "gear", T["nav.settings"], false) };
+}
+<!DOCTYPE html>
+<html lang="@T.Lang" dir="@(T.Rtl ? "rtl" : "ltr")">
+<head><partial name="_Head" /></head>
+<body class="lang-@T.Lang">
+<a class="skip" href="#main">@T["nav.skip"]</a>
+<div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="@T["nav.menu"]">
+        <a class="brand" href="@(admin ? "/admin" : "/agency")"><span class="brand-mark">R</span><span><span class="brand-name">RIFLO</span><span class="brand-sub">@(admin ? T["shell.admin_area"] : T["shell.agency_area"])</span></span></a>
+        <ul class="side-nav">
+            @foreach (var it in items)
+            {
+                <li><a class="@On(it.Href, it.Exact)" href="@it.Href" aria-current="@(On(it.Href, it.Exact) == "active" ? "page" : null)"><partial name="_Icon" model="it.Icon" />@it.Label</a></li>
+            }
+        </ul>
+        <div class="side-user">
+            <span class="avatar">@initial</span>
+            <div class="min-w-0"><div class="side-user__name text-truncate">@display</div><div class="side-user__role">@(admin ? T["shell.admin_area"] : T["shell.agency_area"])</div></div>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop js-nav-close"></div>
+    <div class="main-col">
+        <header class="topbar">
+            <button type="button" class="icon-btn menu-btn js-nav-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="@T["nav.menu"]"><partial name="_Icon" model="@("menu")" /></button>
+            <div class="topbar__title text-truncate">@ViewData["Title"]</div>
+            <partial name="_LangForm" />
+            <a class="icon-btn" href="/account/password" title="@T["nav.password"]" aria-label="@T["nav.password"]"><partial name="_Icon" model="@("lock")" /></a>
+            <form method="post" asp-antiforgery="true" action="/account/logout"><button class="btn btn-sm"><partial name="_Icon" model="@("logout")" /><span class="hide-sm">@T["nav.logout"]</span></button></form>
+        </header>
+        <main class="page" id="main">
+            <partial name="_Flash" />
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<partial name="_Scripts" />
+</body>
+</html>

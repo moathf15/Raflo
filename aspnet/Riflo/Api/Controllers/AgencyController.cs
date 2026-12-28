@@ -131,12 +131,35 @@ namespace Riflo.Api.Controllers
             if (string.IsNullOrWhiteSpace(input.HotelName) || input.HotelName.Trim().Length > 150) errors[nameof(input.HotelName)] = "err.hotel";
             if (input.HotelLat is not double lat || input.HotelLng is not double lng || Geo.DistanceKm(new LatLng(lat, lng), Planner.ProphetsMosque) > 60) errors[nameof(input.HotelLat)] = "err.hotel_location";
             if (input.EndDate < input.StartDate || input.EndDate.DayNumber - input.StartDate.DayNumber >= Planner.MaxDays) errors[nameof(input.EndDate)] = "err.plan_dates";
+            TripCreationCode? creation = null;
+            Agency? me = null;
+            if (input.Id == 0)
+            {
+                // a new trip needs a code from the admin, for this campaign or for any campaign, unused and not expired
+                me = await MyAgencyAsync();
+                var norm = Codes.NormalizeTripCode(input.CreationCode);
+                if (string.IsNullOrWhiteSpace(input.CreationCode)) errors[nameof(input.CreationCode)] = "err.trip_code_required";
+                else if (norm is null) errors[nameof(input.CreationCode)] = "err.trip_code_bad";
+                else
+                {
+                    var hash = Codes.HashTripCode(norm);
+                    creation = await db.TripCreationCodes.FirstOrDefaultAsync(c => c.CodeHash == hash);
+                    var state = creation?.State(DateTime.UtcNow);
+                    if (creation is null || state == "revoked" || (creation.AgencyId is int only && only != me.Id)) errors[nameof(input.CreationCode)] = "err.trip_code_bad";
+                    else if (state == "used") errors[nameof(input.CreationCode)] = "err.trip_code_used";
+                    else if (state == "expired") errors[nameof(input.CreationCode)] = "err.trip_code_expired";
+                }
+            }
             if (errors.Count > 0) return FormErrors(errors);
             AgencyTrip trip;
             if (input.Id == 0)
             {
-                var agency = await MyAgencyAsync();
-                trip = new AgencyTrip { AgencyId = agency.Id, PublicId = Codes.PublicId() };
+                // claim the code first, atomically: two requests with one code cannot both create a trip
+                var now = DateTime.UtcNow;
+                var claimed = await db.TripCreationCodes.Where(c => c.Id == creation!.Id && c.UsedAt == null && c.RevokedAt == null)
+                    .ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, now).SetProperty(c => c.UsedByAgencyId, me!.Id));
+                if (claimed == 0) return FormErrors(new() { [nameof(input.CreationCode)] = "err.trip_code_used" });
+                trip = new AgencyTrip { AgencyId = me!.Id, PublicId = Codes.PublicId() };
                 db.AgencyTrips.Add(trip);
             }
             else
@@ -148,7 +171,15 @@ namespace Riflo.Api.Controllers
             }
             trip.Title = input.Title.Trim(); trip.HotelName = input.HotelName.Trim(); trip.HotelLat = input.HotelLat!.Value; trip.HotelLng = input.HotelLng!.Value;
             trip.StartDate = input.StartDate; trip.EndDate = input.EndDate;
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch when (creation is not null)
+            {
+                // the trip was not saved: give the code back
+                await db.TripCreationCodes.Where(c => c.Id == creation.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, (DateTime?)null).SetProperty(c => c.UsedByAgencyId, (int?)null));
+                throw;
+            }
+            if (creation is not null)
+                await db.TripCreationCodes.Where(c => c.Id == creation.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedTripId, trip.Id));
             return Done("msg.saved", trip.Id);
         }
 

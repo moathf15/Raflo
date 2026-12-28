@@ -22,6 +22,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AgencyTripEvent> AgencyTripEvents => Set<AgencyTripEvent>();
     public DbSet<PilgrimPlan> PilgrimPlans => Set<PilgrimPlan>();
     public DbSet<PlanStop> PlanStops => Set<PlanStop>();
+    public DbSet<TripCreationCode> TripCreationCodes => Set<TripCreationCode>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -68,5 +69,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         b.Entity<AgencyTripEvent>().ToTable("AgencyTripEvents");
         b.Entity<PilgrimPlan>(e => { e.ToTable("PilgrimPlans"); e.HasMany(x => x.Stops).WithOne().HasForeignKey(s => s.PlanId); });
         b.Entity<PlanStop>(e => { e.ToTable("PlanStops"); e.HasKey(x => new { x.PlanId, x.DayIndex, x.Position }); });
+        b.Entity<TripCreationCode>(e =>
+        {
+            e.ToTable("TripCreationCodes");
+            e.Property(x => x.CodeHash).IsUnicode(false).HasMaxLength(64).IsFixedLength();
+            e.HasOne(x => x.Agency).WithMany().HasForeignKey(x => x.AgencyId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.UsedByAgency).WithMany().HasForeignKey(x => x.UsedByAgencyId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.UsedTrip).WithMany().HasForeignKey(x => x.UsedTripId).OnDelete(DeleteBehavior.ClientSetNull);
+        });
     }
 }

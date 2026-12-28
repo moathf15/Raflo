@@ -1,21 +1,51 @@
 @model TripInput
-@{ ViewData["Title"] = Model.Id == 0 ? T["agency.new_trip"] : T["agency.edit_trip"]; ViewData["Map"] = true; }
-<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? T["agency.new_trip"] : T["agency.edit_trip"]; ViewData["Map"] = true;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="page-head">
+    <div><div class="crumbs"><a href="/agency">@T["nav.dashboard"]</a><span>/</span><span>@ViewData["Title"]</span></div><h1>@ViewData["Title"]</h1></div>
+</div>
 <partial name="_Errors" />
-<form method="post" asp-antiforgery="true" action="/agency/trips/save" class="card"><div class="card-body row g-3">
+<form method="post" asp-antiforgery="true" action="/agency/trips/save" class="grid-side">
     <input type="hidden" name="Id" value="@Model.Id" />
-    <div class="col-12"><label class="form-label" for="Title">@T["field.title"]</label><input class="form-control" id="Title" name="Title" value="@Model.Title" required maxlength="150" placeholder="@T["help.trip_title"]" /></div>
-    <div class="col-sm-6"><label class="form-label" for="StartDate">@T["plan.start"]</label><input class="form-control" type="date" id="StartDate" name="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" required /></div>
-    <div class="col-sm-6"><label class="form-label" for="EndDate">@T["plan.end"]</label><input class="form-control" type="date" id="EndDate" name="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" required /><div class="form-text">@T["plan.max_days"]</div></div>
-    <div class="col-12"><label class="form-label" for="HotelName">@T["field.hotel"]</label><input class="form-control" id="HotelName" name="HotelName" value="@Model.HotelName" required maxlength="150" /></div>
-    <div class="col-12"><label class="form-label" for="HotelLink">@T["field.hotel_link"]</label><input class="form-control js-maplink" id="HotelLink" name="HotelLink" value="@Model.HotelLink" dir="ltr" placeholder="https://www.google.com/maps/…" data-lat="#HotelLat" data-lng="#HotelLng" /><div class="form-text">@T["help.hotel_link"]</div></div>
-    <div class="col-12">
-        <div class="form-label">@T["field.hotel_on_map"]</div>
-        <div class="map-picker" data-lat="#HotelLat" data-lng="#HotelLng" aria-label="@T["field.hotel_on_map"]"></div>
-        <div class="row g-2 mt-1">
-            <div class="col-6"><label class="form-label small" for="HotelLat">@T["field.lat"]</label><input class="form-control form-control-sm" id="HotelLat" name="HotelLat" value="@Model.HotelLat?.ToString(System.Globalization.CultureInfo.InvariantCulture)" dir="ltr" inputmode="decimal" /></div>
-            <div class="col-6"><label class="form-label small" for="HotelLng">@T["field.lng"]</label><input class="form-control form-control-sm" id="HotelLng" name="HotelLng" value="@Model.HotelLng?.ToString(System.Globalization.CultureInfo.InvariantCulture)" dir="ltr" inputmode="decimal" /></div>
-        </div>
+    <div class="d-grid gap-3">
+        @if (isNew)
+        {
+            <div class="card highlight"><div class="card-body d-grid gap-2">
+                <div class="d-flex gap-3 align-items-start">
+                    <span class="stat__icon"><partial name="_Icon" model="@("key")" /></span>
+                    <div><h2 class="h6 mb-1">@T["agency.need_code_title"]</h2><p class="small text-muted mb-0">@T["agency.need_code_text"]</p></div>
+                </div>
+                <label class="form-label mt-2" for="CreationCode">@T["field.creation_code"]</label>
+                <input class="form-control code-input js-tripcode" id="CreationCode" name="CreationCode" value="@Model.CreationCode" required autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" maxlength="14" placeholder="RT-XXXX-XXXX" />
+                <div class="field-msg">@T["help.creation_code"]</div>
+            </div></div>
+        }
+        <div class="card"><div class="card-header"><h2>@T["form.step_trip"]</h2></div><div class="card-body row g-3">
+            <div class="col-12"><label class="form-label" for="Title">@T["field.title"]</label><input class="form-control" id="Title" name="Title" value="@Model.Title" required maxlength="150" placeholder="@T["help.trip_title"]" /></div>
+            <div class="col-sm-6"><label class="form-label" for="StartDate">@T["plan.start"]</label><input class="form-control" type="date" id="StartDate" name="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" required /></div>
+            <div class="col-sm-6"><label class="form-label" for="EndDate">@T["plan.end"]</label><input class="form-control" type="date" id="EndDate" name="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" required /><div class="field-msg">@T["plan.max_days"]</div></div>
+        </div></div>
+        <div class="card"><div class="card-header"><h2>@T["field.hotel"]</h2></div><div class="card-body row g-3">
+            <div class="col-12"><label class="form-label" for="HotelName">@T["field.hotel"]</label><input class="form-control" id="HotelName" name="HotelName" value="@Model.HotelName" required maxlength="150" /></div>
+            <div class="col-12"><label class="form-label" for="HotelLink">@T["field.hotel_link"]</label><input class="form-control js-maplink" id="HotelLink" name="HotelLink" value="@Model.HotelLink" dir="ltr" placeholder="https://www.google.com/maps/…" data-lat="#HotelLat" data-lng="#HotelLng" /><div class="field-msg">@T["help.hotel_link"]</div></div>
+            <div class="col-12">
+                <div class="form-label">@T["field.hotel_on_map"]</div>
+                <div class="map-picker" data-lat="#HotelLat" data-lng="#HotelLng" aria-label="@T["field.hotel_on_map"]"></div>
+                <div class="row g-2 mt-1">
+                    <div class="col-6"><label class="form-label" for="HotelLat">@T["field.lat"]</label><input class="form-control" id="HotelLat" name="HotelLat" value="@Model.HotelLat?.ToString(inv)" dir="ltr" inputmode="decimal" /></div>
+                    <div class="col-6"><label class="form-label" for="HotelLng">@T["field.lng"]</label><input class="form-control" id="HotelLng" name="HotelLng" value="@Model.HotelLng?.ToString(inv)" dir="ltr" inputmode="decimal" /></div>
+                </div>
+            </div>
+        </div></div>
     </div>
-    <div class="col-12 d-flex gap-2"><button class="btn btn-riflo">@T["common.save"]</button><a class="btn btn-outline-secondary" href="@(Model.Id == 0 ? "/agency" : "/agency/trips/" + Model.Id)">@T["common.cancel"]</a></div>
-</div></form>
+    <div>
+        <div class="card sticky-card"><div class="card-body d-grid gap-2">
+            <button class="btn btn-riflo w-100"><partial name="_Icon" model="@("check")" />@(isNew ? T["agency.create_trip"] : T["common.save"])</button>
+            <a class="btn w-100" href="@(isNew ? "/agency" : "/agency/trips/" + Model.Id)">@T["common.cancel"]</a>
+            @if (isNew) { <p class="small text-muted mb-0 mt-1">@T["agency.after_create"]</p> }
+        </div></div>
+    </div>
+</form>

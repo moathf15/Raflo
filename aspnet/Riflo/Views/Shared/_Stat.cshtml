@@ -1,0 +1,9 @@
+@model (string Icon, string Label, int Value, string? Note, string? Tone)
+<div class="stat@(Model.Tone is null ? "" : " stat--" + Model.Tone)">
+    <div class="stat__icon"><partial name="_Icon" model="Model.Icon" /></div>
+    <div>
+        <div class="stat__label">@Model.Label</div>
+        <div class="stat__value">@Model.Value</div>
+        @if (Model.Note is not null) { <div class="stat__sub">@Model.Note</div> }
+    </div>
+</div>
