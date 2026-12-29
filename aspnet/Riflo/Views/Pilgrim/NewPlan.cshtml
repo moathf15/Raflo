@@ -1,8 +1,9 @@
 @model PlanInput
-@{ ViewData["Title"] = T["pilgrim.new_plan"]; var campaigns = ViewData["Campaigns"] as List<AgencyTrip> ?? new(); }
-<div class="page-head"><div><div class="crumbs"><a href="/me">@T["nav.my_page"]</a><span>/</span><span>@T["pilgrim.new_plan"]</span></div><h1>@T["pilgrim.new_plan"]</h1><p>@T["plan.intro"]</p></div></div>
+@{
+    var Base = ViewData["Base"] as string ?? "/me"; ViewData["Title"] = T["pilgrim.new_plan"]; var campaigns = ViewData["Campaigns"] as List<AgencyTrip> ?? new(); }
+<div class="page-head"><div><div class="crumbs"><a href="@Base">@T["nav.my_page"]</a><span>/</span><span>@T["pilgrim.new_plan"]</span></div><h1>@T["pilgrim.new_plan"]</h1><p>@T["plan.intro"]</p></div></div>
 <partial name="_Errors" />
-<form method="post" asp-antiforgery="true" action="/me/plans/new" class="d-grid gap-3">
+<form method="post" asp-antiforgery="true" action="@Base/plans/new" class="d-grid gap-3">
 <div class="card"><div class="card-header"><h2><span class="step-n">1</span>@T["plan.step_when"]</h2></div><div class="card-body row g-3">
     @if (campaigns.Count > 0)
     {

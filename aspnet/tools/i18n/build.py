@@ -8,8 +8,9 @@ from texts_c import T as C
 from texts_d import T as D
 from texts_e import T as E
 from texts_f import T as F
+from texts_g import T as G
 all_ = {}
-for part in (A, B, C, D, E, F):
+for part in (A, B, C, D, E, F, G):
     for k, v in part.items():
         assert k not in all_, f"duplicate {k}"
         assert len(v) == 4 and all(isinstance(x, str) and x for x in v), k

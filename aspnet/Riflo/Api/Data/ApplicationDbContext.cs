@@ -19,6 +19,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<LockedEventCustomPlace> LockedEventCustomPlaces => Set<LockedEventCustomPlace>();
     public DbSet<Bus> Buses => Set<Bus>();
     public DbSet<TripMember> TripMembers => Set<TripMember>();
+    public DbSet<GuestToken> GuestTokens => Set<GuestToken>();
     public DbSet<AgencyTripEvent> AgencyTripEvents => Set<AgencyTripEvent>();
     public DbSet<PilgrimPlan> PilgrimPlans => Set<PilgrimPlan>();
     public DbSet<PlanStop> PlanStops => Set<PlanStop>();
@@ -70,10 +71,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(x => x.Bus).WithMany(bb => bb.Riders).HasForeignKey(x => x.BusId).OnDelete(DeleteBehavior.ClientSetNull);
         });
         b.Entity<AgencyTripEvent>().ToTable("AgencyTripEvents");
-        b.Entity<PilgrimPlan>(e => { e.ToTable("PilgrimPlans"); e.HasMany(x => x.Stops).WithOne().HasForeignKey(s => s.PlanId); });
+        b.Entity<PilgrimPlan>(e => { e.ToTable("PilgrimPlans"); e.HasOne<TripMember>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.NoAction); e.HasMany(x => x.Stops).WithOne().HasForeignKey(s => s.PlanId); });
         b.Entity<PlanStop>(e => { e.ToTable("PlanStops"); e.HasKey(x => new { x.PlanId, x.DayIndex, x.Position }); });
         b.Entity<BookingRequest>(e => { e.ToTable("BookingRequests"); e.HasOne(x => x.Trip).WithMany().HasForeignKey(x => x.TripId); });
         b.Entity<TripNotice>(e => { e.ToTable("TripNotices"); e.HasOne<AgencyTrip>().WithMany(t => t.Notices).HasForeignKey(x => x.TripId); });
+        b.Entity<GuestToken>(e => { e.ToTable("GuestTokens"); e.Property(x => x.TokenHash).IsFixedLength().HasMaxLength(64).IsUnicode(false); e.HasOne<TripMember>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade); });
         b.Entity<BoardingCheck>(e => { e.ToTable("BoardingChecks"); e.HasOne<TripMember>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.NoAction); });
         b.Entity<TripCreationCode>(e =>
         {

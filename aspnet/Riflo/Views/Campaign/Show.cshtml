@@ -28,8 +28,8 @@
         <div class="card"><div class="card-header"><h2>@T["campaign.already_booked"]</h2></div><div class="card-body">
             @if (Model.IsMember)
             {
-                <p class="mb-2">@T["campaign.you_are_member"]</p>
-                <a class="btn btn-riflo" href="/me">@T["nav.my_page"]</a>
+                <p class="mb-2">@(Model.IsGuest ? T["guest.you_are_in"] : T["campaign.you_are_member"])</p>
+                <a class="btn btn-riflo" href="@(Model.IsGuest ? "/g" : "/me")">@T["nav.my_page"]</a>
             }
             else if (Model.IsPilgrim)
             {
@@ -41,13 +41,29 @@
                 </form>
                 <div class="field-msg">@T["campaign.code_help"]</div>
             }
-            else if (User.Identity?.IsAuthenticated != true)
+            else if (User.Identity?.IsAuthenticated != true && Model.Verified)
             {
-                <p class="mb-2">@T["campaign.login_to_join"]</p>
-                <div class="d-flex gap-2">
-                    <a class="btn btn-riflo" href="/account/register?kind=Pilgrim&returnUrl=@Uri.EscapeDataString("/t/" + t.PublicId)">@T["nav.register"]</a>
-                    <a class="btn btn-outline-riflo" href="/account/login?returnUrl=@Uri.EscapeDataString("/t/" + t.PublicId)">@T["nav.login"]</a>
-                </div>
+                @* joining as a guest: the join code and a name, nothing else *@
+                var gi = ViewData["GuestInput"] as GuestJoinInput;
+                var codeErr = ViewData.ModelState["Code"]?.Errors.FirstOrDefault()?.ErrorMessage;
+                var nameErr = ViewData.ModelState["Name"]?.Errors.FirstOrDefault()?.ErrorMessage;
+                <h3 class="h6 mb-1" id="join">@T["guest.join_title"]</h3>
+                <p class="small text-muted">@T["guest.join_help"]</p>
+                <form method="post" asp-antiforgery="true" action="/t/@t.PublicId/guest" class="d-grid gap-2" novalidate="@(gi is null ? null : "novalidate")">
+                    <div>
+                        <label class="form-label" for="g-code">@T["field.join_code"]</label>
+                        <input class="form-control @(codeErr is null ? "" : "is-invalid")" id="g-code" name="Code" value="@gi?.Code" required maxlength="40" dir="ltr" autocomplete="off" autocapitalize="characters" />
+                        @if (codeErr is not null) { <div class="invalid-feedback d-block">@codeErr</div> }
+                    </div>
+                    <div>
+                        <label class="form-label" for="g-name">@T["guest.name"]</label>
+                        <input class="form-control @(nameErr is null ? "" : "is-invalid")" id="g-name" name="Name" value="@gi?.Name" required minlength="2" maxlength="80" dir="auto" autocomplete="name" placeholder="@T["guest.name_hint"]" />
+                        @if (nameErr is not null) { <div class="invalid-feedback d-block">@nameErr</div> }
+                    </div>
+                    <button class="btn btn-riflo btn-lg">@T["guest.join"]</button>
+                </form>
+                <p class="small text-muted mt-2 mb-1">@T["guest.only_name"]</p>
+                <p class="small mb-0">@T["guest.or_account"] <a href="/account/login?returnUrl=@Uri.EscapeDataString("/t/" + t.PublicId)">@T["nav.login"]</a></p>
             }
         </div></div>
         @if (Model.Verified && !Model.IsMember)

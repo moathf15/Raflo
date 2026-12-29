@@ -147,6 +147,15 @@ public class CampaignView
     public List<TripNotice> Notices { get; init; } = new();
     /// <summary>The signed-in visitor's display name (for the WhatsApp message), if any.</summary>
     public string? VisitorName { get; init; }
+    /// <summary>The visitor is a guest rider of this campaign (their key opens it).</summary>
+    public bool IsGuest { get; init; }
+    public string? GuestError { get; set; }
+}
+
+public sealed class GuestJoinInput
+{
+    public string? Code { get; set; }
+    public string? Name { get; set; }
 }
 
 public class PilgrimDashboard
@@ -157,6 +166,10 @@ public class PilgrimDashboard
     public Dictionary<int, List<string>> BoardedToday { get; init; } = new();
     public required List<PilgrimPlan> Plans { get; init; }
     public required IReadOnlyDictionary<string, Place> Places { get; init; }
+    /// <summary>A guest (joined with the code and a name, no account): one trip, no join form, no "leave".</summary>
+    public bool IsGuest { get; init; }
+    /// <summary>The guest's key works until the end of this day.</summary>
+    public DateOnly? GuestUntil { get; init; }
 }
 
 public class PlanPage

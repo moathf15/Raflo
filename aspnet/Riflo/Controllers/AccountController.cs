@@ -38,6 +38,7 @@ namespace Riflo.Controllers
             }
             var login = ReadLogin(r.Body)!;
             await SignInAsync(login);
+            if (await ClaimGuestAsync(login)) { Flash("msg.guest_claimed"); return RedirectToAction("Index", "Pilgrim"); }
             return LocalOr(input.ReturnUrl, "Index", HomeFor(login.Role));
         }
 
@@ -57,8 +58,10 @@ namespace Riflo.Controllers
                 AddErrors(r);
                 return View(input);
             }
-            await SignInAsync(ReadLogin(r.Body)!);
+            var login = ReadLogin(r.Body)!;
+            await SignInAsync(login);
             Flash(r.Body.GetProperty("message").GetString());
+            if (await ClaimGuestAsync(login)) { Flash("msg.guest_claimed"); return RedirectToAction("Index", "Pilgrim"); }
             return LocalOr(input.ReturnUrl, "Index", HomeFor(input.Kind));
         }
 

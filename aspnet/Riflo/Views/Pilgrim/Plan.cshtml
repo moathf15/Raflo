@@ -1,20 +1,21 @@
 @model PlanPage
 @using Riflo.Core.Planning
 @{
+    var Base = ViewData["Base"] as string ?? "/me";
     ViewData["Title"] = Model.Plan.Title;
     var dayCount = Model.Days.Count;
     string Name(string id) => Model.ById.TryGetValue(id, out var p) ? p.Text(T.Lang).Name : id;
 }
 <div class="page-head">
     <div>
-        <div class="crumbs no-print"><a href="/me">@T["nav.my_page"]</a><span>/</span><span>@Model.Plan.Title</span></div>
+        <div class="crumbs no-print"><a href="@Base">@T["nav.my_page"]</a><span>/</span><span>@Model.Plan.Title</span></div>
         <h1>@Model.Plan.Title</h1>
         <div class="text-muted small">@T.Date(Model.Plan.StartDate) — @T.Date(Model.Plan.EndDate)@(Model.Plan.StartLabel is null ? "" : " · " + T["plan.from"] + " " + Model.Plan.StartLabel)</div>
     </div>
     <div class="page-head__actions no-print">
         <button type="button" class="btn btn-sm js-print">@T["plan.print"]</button>
-        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/regenerate" class="js-confirm" data-confirm="@T["plan.regenerate_confirm"]"><button class="btn btn-outline-riflo btn-sm">@T["plan.regenerate"]</button></form>
-        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/delete" class="js-confirm" data-confirm="@T["plan.delete_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.delete"]</button></form>
+        <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/regenerate" class="js-confirm" data-confirm="@T["plan.regenerate_confirm"]"><button class="btn btn-outline-riflo btn-sm">@T["plan.regenerate"]</button></form>
+        <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/delete" class="js-confirm" data-confirm="@T["plan.delete_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.delete"]</button></form>
     </div>
 </div>
 @foreach (var c in Model.RawdahClashes)
@@ -63,16 +64,16 @@
                                 @if (s.Warning is not null) { <div class="small warn-text">⚠ @T["warn." + s.Warning]</div> }
                                 <div class="d-flex flex-wrap gap-1 mt-1 no-print">
                                     @if (place is not null) { <a class="btn btn-link btn-sm p-0 me-2" target="_blank" rel="noopener" href="@(place.GooglePlaceId is null ? MapLinks.GoogleMaps(place.Location) : MapLinks.GoogleMapsPlace(place.GooglePlaceId, place.Name))">@T["campaign.open_map"]</a> }
-                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="up" /><button class="btn btn-sm" aria-label="@T["plan.up"]">↑</button></form>
-                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="down" /><button class="btn btn-sm" aria-label="@T["plan.down"]">↓</button></form>
+                                    <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="up" /><button class="btn btn-sm" aria-label="@T["plan.up"]">↑</button></form>
+                                    <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="down" /><button class="btn btn-sm" aria-label="@T["plan.down"]">↓</button></form>
                                     @if (dayCount > 1)
                                     {
-                                        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop" class="d-flex gap-1"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="move" />
+                                        <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/stop" class="d-flex gap-1"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="move" />
                                             <label class="visually-hidden" for="mv-@d-@it.Index">@T["plan.move_to"]</label>
                                             <select class="form-select form-select-sm" id="mv-@d-@it.Index" name="toDay">@for (int o = 0; o < dayCount; o++) { if (o != d) { <option value="@o">@T.F("plan.day_n", o + 1)</option> } }</select>
                                             <button class="btn btn-sm text-nowrap">@T["plan.move"]</button></form>
                                     }
-                                    <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="remove" /><button class="btn btn-outline-danger btn-sm">@T["common.remove"]</button></form>
+                                    <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/stop"><input type="hidden" name="day" value="@d" /><input type="hidden" name="position" value="@it.Index" /><input type="hidden" name="op" value="remove" /><button class="btn btn-outline-danger btn-sm">@T["common.remove"]</button></form>
                                 </div>
                             </div>
                         </li>
@@ -112,7 +113,7 @@
                     <span class="flex-grow-1">@Name(u.PlaceId) — <span class="small text-muted">@T["reason." + u.Reason]@(u.CanFitOn is DateOnly cf ? " (" + T.Date(cf) + ")" : "")</span></span>
                     @if (u.Reason == "not_added")
                     {
-                        <form method="post" asp-antiforgery="true" action="/me/plans/@Model.Plan.Id/add"><input type="hidden" name="placeId" value="@u.PlaceId" /><button class="btn btn-sm btn-outline-riflo">@T["plan.add"]</button></form>
+                        <form method="post" asp-antiforgery="true" action="@Base/plans/@Model.Plan.Id/add"><input type="hidden" name="placeId" value="@u.PlaceId" /><button class="btn btn-sm btn-outline-riflo">@T["plan.add"]</button></form>
                     }
                 </li>
             }

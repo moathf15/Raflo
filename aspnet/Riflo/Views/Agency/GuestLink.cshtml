@@ -1,0 +1,15 @@
+@* A guest rider's personal link, ready to send on WhatsApp (a page: the site's CSP keeps forms from leaving for WhatsApp). *@
+@{
+    ViewData["Title"] = T["guest.link_ready"]; Layout = "_PanelLayout";
+    var url = (string)ViewData["Url"]!;
+}
+<div class="card booked">
+    <div class="empty">
+        <div class="empty__icon"><partial name="_Icon" model="@("chat")" /></div>
+        <h1 class="h4">@T["guest.link_ready"]</h1>
+        @if (ViewData["Renewed"] is true) { <div class="alert alert-success">@T["msg.guest_link_renewed"]</div> }
+        <p>@T["guest.link_ready_help"]</p>
+        <a class="btn btn-whatsapp btn-lg js-go" href="@url" rel="noopener" data-go="@url"><partial name="_Icon" model="@("chat")" />@T["guest.open_whatsapp"]</a>
+        <p class="mt-3 mb-0"><a href="@ViewData["Back"]">@T["guest.back_to_trip"]</a></p>
+    </div>
+</div>

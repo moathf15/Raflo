@@ -4,22 +4,25 @@
     var path = Context.Request.Path.Value ?? "/";
     var display = User.FindFirst("display")?.Value ?? "";
     bool Is(string p, bool exact = false) => exact ? path.TrimEnd('/').Equals(p, StringComparison.OrdinalIgnoreCase) || (p == "/" && path == "/") : path.StartsWith(p, StringComparison.OrdinalIgnoreCase);
-    var meOn = Is("/me", true) || (Is("/me/plans/") && !Is("/me/plans/new"));
+    // a guest (joined with the code and a name, no account): this phone keeps their key
+    var guest = !signedIn && Context.Request.Cookies.ContainsKey(Riflo.Api.Services.GuestAccess.CookieName);
+    var home = guest ? "/g" : "/me";
+    var meOn = Is(home, true) || (Is(home + "/plans/") && !Is(home + "/plans/new"));
 }
 <!DOCTYPE html>
 <html lang="@T.Lang" dir="@(T.Rtl ? "rtl" : "ltr")">
 <head><partial name="_Head" /></head>
-<body class="lang-@T.Lang" data-sw="@(User.IsInRole(Roles.Pilgrim) ? "on" : "")">
+<body class="lang-@T.Lang" data-sw="@(User.IsInRole(Roles.Pilgrim) || guest ? "on" : "")">
 <div class="offline-bar" role="status" hidden>@T["offline.bar"]</div>
 <a class="skip" href="#main">@T["nav.skip"]</a>
 <header class="app-top">
     <div class="app-top__in">
-        <a class="brand" href="@(signedIn ? "/me" : "/")"><span class="brand-mark">R</span><span class="brand-name">RIFLO</span></a>
-        @if (signedIn)
+        <a class="brand" href="@(signedIn || guest ? home : "/")"><span class="brand-mark">R</span><span class="brand-name">RIFLO</span></a>
+        @if (signedIn || guest)
         {
             <nav class="app-nav" aria-label="@T["nav.menu"]">
-                <a class="@(meOn ? "active" : "")" href="/me">@T["nav.my_page"]</a>
-                <a class="@(Is("/me/plans/new") ? "active" : "")" href="/me/plans/new">@T["pilgrim.new_plan"]</a>
+                <a class="@(meOn ? "active" : "")" href="@home">@T["nav.my_page"]</a>
+                <a class="@(Is(home + "/plans/new") ? "active" : "")" href="@home/plans/new">@T["pilgrim.new_plan"]</a>
             </nav>
         }
         <partial name="_LangForm" />
@@ -40,12 +43,13 @@
     @RenderBody()
 </main>
 <footer class="app-foot"><span>RIFLO — @T["app.tagline"]</span><a href="/privacy">@T["nav.privacy"]</a></footer>
-@if (signedIn)
+@if (signedIn || guest)
 {
     <nav class="tabbar" aria-label="@T["nav.menu"]">
-        <a class="@(meOn ? "on" : "")" href="/me"><partial name="_Icon" model="@("home")" />@T["nav.my_page"]</a>
-        <a class="@(Is("/me/plans/new") ? "on" : "")" href="/me/plans/new"><partial name="_Icon" model="@("compass")" />@T["pilgrim.new_plan"]</a>
-        <a class="@(Is("/account/password") ? "on" : "")" href="/account/password"><partial name="_Icon" model="@("user")" />@T["nav.password"]</a>
+        <a class="@(meOn ? "on" : "")" href="@home"><partial name="_Icon" model="@("home")" />@T["nav.my_page"]</a>
+        <a class="@(Is(home + "/plans/new") ? "on" : "")" href="@home/plans/new"><partial name="_Icon" model="@("compass")" />@T["pilgrim.new_plan"]</a>
+        @if (signedIn) { <a class="@(Is("/account/password") ? "on" : "")" href="/account/password"><partial name="_Icon" model="@("user")" />@T["nav.password"]</a> }
+        else { <a href="/account/register?kind=Pilgrim"><partial name="_Icon" model="@("user")" />@T["nav.register"]</a> }
     </nav>
 }
 <partial name="_Scripts" />

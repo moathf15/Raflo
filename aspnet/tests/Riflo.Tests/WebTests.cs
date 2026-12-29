@@ -7,7 +7,7 @@ using Xunit;
 namespace Riflo.Tests;
 
 [Collection("sql")]
-public class WebTests(SqlFixture db)
+public partial class WebTests(SqlFixture db)
 {
     private HttpClient Client() => db.Factory!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
 
@@ -73,7 +73,7 @@ public class WebTests(SqlFixture db)
     [SqlFact]
     public void Scripts_create_every_table_and_the_catalogue()
     {
-        Assert.Equal(19, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
+        Assert.Equal(20, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
         Assert.Equal(42, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places")!);
         Assert.Equal(35, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places WHERE Status = N'published'")!);
         Assert.Equal(126, (int)db.Scalar("SELECT COUNT(*) FROM dbo.PlaceTranslations")!);

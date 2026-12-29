@@ -13,6 +13,7 @@ namespace Riflo.Api.Controllers
 {
     public sealed record StopRequest(int Day, int Position, string? Op, int? ToDay);
     public sealed record AddStopRequest(string? PlaceId, int? Day);
+    public sealed record GuestKeyRequest(string? Key);
 
     /// <summary>The new-plan form: the filled form and the campaigns the pilgrim has joined.</summary>
     public sealed class NewPlanForm
@@ -23,11 +24,23 @@ namespace Riflo.Api.Controllers
 
     // The pilgrim (a person): campaigns joined with a code, and their own plans
     // URL: api/Pilgrim
-    [Route("api/[controller]"), Authorize(Roles = Roles.Pilgrim)]
+    // The plan endpoints also serve a guest (no account): their plans belong to their rider in the one trip they joined.
+    [Route("api/[controller]"), Authorize(Roles = Roles.Pilgrim + "," + Roles.Guest)]
     public class PilgrimController(ApplicationDbContext db, CatalogueService catalogue, PlanService plans) : ApiBase
     {
+        private bool IsGuest => User.IsInRole(Roles.Guest);
+        private int GuestMemberId => int.Parse(User.FindFirst(GuestAccess.MemberClaim)?.Value ?? "0");
+        private int GuestTripId => int.Parse(User.FindFirst(GuestAccess.TripClaim)?.Value ?? "0");
+
+        /// <summary>The plans of whoever is asking: the account's, or the guest rider's.</summary>
+        private IQueryable<PilgrimPlan> MyPlans(IQueryable<PilgrimPlan> q)
+        {
+            if (IsGuest) { int member = GuestMemberId; return q.Where(p => p.MemberId == member); }
+            int user = UserId; return q.Where(p => p.UserId == user);
+        }
+
         // GET api/Pilgrim/Dashboard
-        [HttpGet("Dashboard")]
+        [HttpGet("Dashboard"), Authorize(Roles = Roles.Pilgrim)]
         public async Task<PilgrimDashboard> Dashboard()
         {
             var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == UserId);
@@ -46,8 +59,62 @@ namespace Riflo.Api.Controllers
             return new PilgrimDashboard { User = user, Memberships = memberships, BoardedToday = boarded, Plans = myPlans, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id) };
         }
 
+        // GET api/Pilgrim/Guest   (guest key)   → the guest's one trip: bus, room, hotel, notices, programme, and their plans
+        [HttpGet("Guest"), Authorize(Roles = Roles.Guest)]
+        public async Task<PilgrimDashboard> Guest()
+        {
+            int memberId = GuestMemberId;
+            var m = await db.TripMembers.AsNoTracking().Where(x => x.Id == memberId)
+                .Include(x => x.Bus).Include(x => x.Trip!).ThenInclude(t => t.Agency)
+                .Include(x => x.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.Places)
+                .Include(x => x.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.CustomPlaces)
+                .Include(x => x.Trip!).ThenInclude(t => t.Notices.OrderByDescending(n => n.CreatedAt).Take(5))
+                .AsSplitQuery().FirstAsync();
+            m.Trip!.JoinCode = null;
+            var today = GuestAccess.Today;
+            var legs = await db.BoardingChecks.AsNoTracking().Where(b => b.MemberId == memberId && b.CheckDate == today).Select(b => b.Leg).ToListAsync();
+            var myPlans = await db.PilgrimPlans.AsNoTracking().Where(p => p.MemberId == memberId).OrderByDescending(p => p.UpdatedAt).ToListAsync();
+            return new PilgrimDashboard
+            {
+                User = new User { DisplayName = m.GuestName! }, Memberships = new() { m }, IsGuest = true, GuestUntil = GuestAccess.LastDay(m.Trip),
+                BoardedToday = legs.Count == 0 ? new() : new() { [memberId] = legs }, Plans = myPlans, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id)
+            };
+        }
+
+        // POST api/Pilgrim/ClaimGuest   body: { key }   (pilgrim account)
+        // A guest made an account (or signed in) on the same phone: their rider and plans move to the account,
+        // and the guest key stops. Answers { data: tripId } or 404 when the key no longer opens anything.
+        [HttpPost("ClaimGuest"), Authorize(Roles = Roles.Pilgrim)]
+        public async Task<IActionResult> ClaimGuest([FromBody] GuestKeyRequest r)
+        {
+            var found = await GuestAccess.FindAsync(db, r.Key);
+            if (found is null) return NotFound();
+            var guest = await db.TripMembers.FirstAsync(x => x.Id == found.Id);
+            var mine = await db.TripMembers.FirstOrDefaultAsync(x => x.TripId == guest.TripId && x.UserId == UserId);
+            // one unit: the rider, the plans and the keys move together (retried as a whole if the connection drops)
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var tx = await db.Database.BeginTransactionAsync();
+                if (mine is null)
+                {
+                    guest.UserId = UserId; guest.GuestName = null;
+                }
+                else
+                {
+                    // the account was already on this trip: it keeps its own rider, with the guest's bus and room when it had none
+                    mine.Status = "Active"; mine.BusId ??= guest.BusId; mine.RoomNumber ??= guest.RoomNumber;
+                    guest.Status = "Removed"; guest.BusId = null; guest.RoomNumber = null;
+                }
+                await db.SaveChangesAsync();
+                await db.PilgrimPlans.Where(p => p.MemberId == guest.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, (int?)UserId).SetProperty(p => p.MemberId, (int?)null));
+                await GuestAccess.RevokeAllAsync(db, guest.Id);
+                await tx.CommitAsync();
+            });
+            return Done("msg.guest_claimed", guest.TripId);
+        }
+
         // POST api/Pilgrim/Join   body: { code }   (the same code as on the campaign page)
-        [HttpPost("Join"), EnableRateLimiting("auth")]
+        [HttpPost("Join"), Authorize(Roles = Roles.Pilgrim), EnableRateLimiting("auth")]
         public async Task<IActionResult> Join([FromBody] CodeRequest r)
         {
             string c = Codes.NormalizeJoinCode(r.Code);
@@ -68,7 +135,7 @@ namespace Riflo.Api.Controllers
         }
 
         // POST api/Pilgrim/Leave/{tripId}
-        [HttpPost("Leave/{tripId:int}")]
+        [HttpPost("Leave/{tripId:int}"), Authorize(Roles = Roles.Pilgrim)]
         public async Task<IActionResult> Leave(int tripId)
         {
             var m = await db.TripMembers.FirstOrDefaultAsync(x => x.TripId == tripId && x.UserId == UserId && x.Status == "Active");
@@ -107,7 +174,7 @@ namespace Riflo.Api.Controllers
             string title = (input.Title ?? "").Trim();
             var plan = new PilgrimPlan
             {
-                UserId = UserId, AgencyTripId = campaign?.Id, Title = title.Length == 0 ? T["plan.default_title"] : title[..Math.Min(120, title.Length)],
+                UserId = IsGuest ? null : UserId, MemberId = IsGuest ? GuestMemberId : null, AgencyTripId = campaign?.Id, Title = title.Length == 0 ? T["plan.default_title"] : title[..Math.Min(120, title.Length)],
                 StartDate = input.StartDate, EndDate = input.EndDate, Travellers = input.Travellers, Interests = string.Join(",", interests), RelaxedPace = input.RelaxedPace,
                 Transport = input.Transport is "walk" or "taxi" ? input.Transport : "auto", StartAfterFajr = input.StartAfterFajr,
                 RestAfterDhuhr = input.RestAfterDhuhr is >= 30 and <= 240 ? input.RestAfterDhuhr : null,
@@ -126,7 +193,7 @@ namespace Riflo.Api.Controllers
         [HttpGet("Plans/{id:int}")]
         public async Task<IActionResult> Plan(int id)
         {
-            var plan = await db.PilgrimPlans.AsNoTracking().Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            var plan = await MyPlans(db.PilgrimPlans.AsNoTracking().Include(p => p.Stops)).FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return NotFound();
             var (prefs, days, byId, unscheduled) = await plans.LayoutAsync(plan);
             return Ok(new PlanPage { Plan = plan, Prefs = prefs, Days = days, ById = byId, Unscheduled = unscheduled });
@@ -136,7 +203,7 @@ namespace Riflo.Api.Controllers
         [HttpPost("Plans/{id:int}/Regenerate")]
         public async Task<IActionResult> Regenerate(int id)
         {
-            var plan = await db.PilgrimPlans.FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            var plan = await MyPlans(db.PilgrimPlans).FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return NotFound();
             await plans.GenerateAsync(plan);
             return Done("msg.plan_regenerated");
@@ -146,7 +213,7 @@ namespace Riflo.Api.Controllers
         [HttpPost("Plans/{id:int}/Stop")]
         public async Task<IActionResult> EditStop(int id, [FromBody] StopRequest r)
         {
-            var plan = await db.PilgrimPlans.Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            var plan = await MyPlans(db.PilgrimPlans.Include(p => p.Stops)).FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return NotFound();
             int dayCount = Planner.TripDates(plan.StartDate, plan.EndDate).Count;
             var lists = Enumerable.Range(0, dayCount).Select(d => plan.Stops.Where(s => s.DayIndex == d).OrderBy(s => s.Position).Select(s => s.PlaceId).ToList()).ToList();
@@ -168,7 +235,7 @@ namespace Riflo.Api.Controllers
         [HttpPost("Plans/{id:int}/Add")]
         public async Task<IActionResult> AddStop(int id, [FromBody] AddStopRequest r)
         {
-            var plan = await db.PilgrimPlans.Include(p => p.Stops).FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            var plan = await MyPlans(db.PilgrimPlans.Include(p => p.Stops)).FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return NotFound();
             var (prefs, days, byId, _) = await plans.LayoutAsync(plan);
             if (r.PlaceId is null || !byId.TryGetValue(r.PlaceId, out var place) || place.Status != "published") return Fail("err.no_room");
@@ -188,7 +255,7 @@ namespace Riflo.Api.Controllers
         [HttpPost("Plans/{id:int}/Delete")]
         public async Task<IActionResult> DeletePlan(int id)
         {
-            var plan = await db.PilgrimPlans.FirstOrDefaultAsync(p => p.Id == id && p.UserId == UserId);
+            var plan = await MyPlans(db.PilgrimPlans).FirstOrDefaultAsync(p => p.Id == id);
             if (plan is null) return NotFound();
             db.PilgrimPlans.Remove(plan);
             await db.SaveChangesAsync();
@@ -206,12 +273,18 @@ namespace Riflo.Api.Controllers
             await db.SaveChangesAsync();
         }
 
-        private Task<AgencyTrip?> MyCampaignAsync(int tripId) =>
-            db.AgencyTrips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId && t.Members.Any(m => m.UserId == UserId && m.Status == "Active"));
+        private Task<AgencyTrip?> MyCampaignAsync(int tripId)
+        {
+            if (IsGuest) return tripId == GuestTripId ? db.AgencyTrips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId) : Task.FromResult<AgencyTrip?>(null);
+            int user = UserId;
+            return db.AgencyTrips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId && t.Members.Any(m => m.UserId == user && m.Status == "Active"));
+        }
 
         private async Task<List<AgencyTrip>> MyCampaignsAsync()
         {
-            var list = await db.TripMembers.AsNoTracking().Where(m => m.UserId == UserId && m.Status == "Active").Select(m => m.Trip!).ToListAsync();
+            int user = UserId, guestTrip = IsGuest ? GuestTripId : 0;
+            var list = IsGuest ? await db.AgencyTrips.AsNoTracking().Where(t => t.Id == guestTrip).ToListAsync()
+                : await db.TripMembers.AsNoTracking().Where(m => m.UserId == user && m.Status == "Active").Select(m => m.Trip!).ToListAsync();
             foreach (var t in list) t.JoinCode = null;
             return list;
         }

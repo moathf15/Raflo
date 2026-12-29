@@ -30,11 +30,17 @@ public class RifloApi(IHttpClientFactory factory, IHttpContextAccessor http, Req
     public const string TokenClaim = "token";
     public const string LangHeader = "X-Riflo-Lang";
 
+    /// <summary>A key to send as the guest's instead of the one in this phone's cookie (the personal link being opened).</summary>
+    public string? GuestKeyOverride { get; set; }
+
     private HttpClient Client(string? token = null)
     {
         HttpClient client = factory.CreateClient(ClientName);
         token ??= http.HttpContext?.User.FindFirst(TokenClaim)?.Value;
         if (!string.IsNullOrEmpty(token)) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        // a guest (no account): the key kept in this phone's cookie, sent only when there is no account token
+        else if ((GuestKeyOverride ?? http.HttpContext?.Request.Cookies[GuestAccess.CookieName]) is { Length: > 0 } guest && GuestAccess.LooksValid(guest))
+            client.DefaultRequestHeaders.Add(GuestAccess.Header, guest);
         client.DefaultRequestHeaders.Add(LangHeader, text.Lang);
         return client;
     }

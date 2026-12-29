@@ -49,13 +49,14 @@ namespace Riflo.Api.Controllers
             if (!verified && !(User.IsInRole(Roles.Agency) && trip.Agency.OwnerUserId == UserId) && !User.IsInRole(Roles.Admin)) return NotFound();
             if (verified) { Stats.Count(db, trip.Id, "link_opened"); await db.SaveChangesAsync(); }
             bool isPilgrim = User.IsInRole(Roles.Pilgrim);
-            bool member = isPilgrim && await db.TripMembers.AnyAsync(m => m.TripId == trip.Id && m.UserId == UserId && m.Status == "Active");
+            bool guest = User.IsInRole(Roles.Guest) && User.FindFirst(GuestAccess.TripClaim)?.Value == trip.Id.ToString();
+            bool member = guest || isPilgrim && await db.TripMembers.AnyAsync(m => m.TripId == trip.Id && m.UserId == UserId && m.Status == "Active");
             trip.JoinCode = null; // the code is given by the agency, never shown on the page
             bool owner = User.IsInRole(Roles.Agency) && trip.Agency.OwnerUserId == UserId;
             return Ok(new CampaignView
             {
                 Trip = trip, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id), PublicUrl = PublicUrl(publicId),
-                IsMember = member, IsPilgrim = isPilgrim, Verified = verified,
+                IsMember = member, IsPilgrim = isPilgrim, IsGuest = guest, Verified = verified,
                 // notices are for the campaign's riders, not for every visitor
                 Notices = member || owner ? await db.TripNotices.AsNoTracking().Where(n => n.TripId == trip.Id).OrderByDescending(n => n.CreatedAt).Take(5).ToListAsync() : new(),
                 VisitorName = User.Identity?.IsAuthenticated == true ? User.FindFirst(TokenService.DisplayClaim)?.Value : null
@@ -71,6 +72,30 @@ namespace Riflo.Api.Controllers
             if (trip.JoinCode is null || Codes.NormalizeJoinCode(r.Code) != trip.JoinCode) return Fail("bad_code");
             await PilgrimController.AddMemberAsync(db, trip, UserId);
             return Done("msg.joined");
+        }
+
+        // POST api/Campaigns/{publicId}/Guest   body: { code, name }   → { data: { key, until } }
+        // Joining without an account: the campaign's join code and a display name, nothing else (no phone, e-mail or ID).
+        // The answer carries the guest's key once; only its hash is kept.
+        [HttpPost("{publicId}/Guest"), AllowAnonymous, EnableRateLimiting("auth")]
+        public async Task<IActionResult> GuestJoin(string publicId, [FromBody] GuestJoinInput input)
+        {
+            var trip = await LoadAsync(publicId);
+            if (trip is null || trip.Agency!.LicenseStatus != LicenseStatuses.Verified) return NotFound();
+            var errors = new Dictionary<string, string>();
+            var name = string.Join(' ', (input.Name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (name.Length is < 2 or > 80) errors[nameof(input.Name)] = "err.guest_name";
+            if (trip.JoinCode is null || Codes.NormalizeJoinCode(input.Code) != trip.JoinCode) errors[nameof(input.Code)] = "err.bad_code";
+            else if (GuestAccess.Today > GuestAccess.LastDay(trip)) errors[nameof(input.Code)] = "err.trip_over";
+            if (errors.Count > 0) return FormErrors(errors);
+            var member = new TripMember { TripId = trip.Id, GuestName = name };
+            db.TripMembers.Add(member);
+            Stats.Count(db, trip.Id, "joined");
+            await db.SaveChangesAsync();
+            string key = GuestAccess.NewToken();
+            db.GuestTokens.Add(new GuestToken { MemberId = member.Id, TokenHash = GuestAccess.Hash(key) });
+            await db.SaveChangesAsync();
+            return Ok(new { message = "msg.joined", data = new { key, until = GuestAccess.LastDay(trip) } });
         }
 
         // POST api/Campaigns/{publicId}/Book   body: BookingInput   → { data: requestId, url }
@@ -91,7 +116,7 @@ namespace Riflo.Api.Controllers
             if (errors.Count > 0) return FormErrors(errors);
             var req = new BookingRequest
             {
-                TripId = trip.Id, UserId = User.Identity?.IsAuthenticated == true ? UserId : null, Name = name, Phone = phone, People = input.People,
+                TripId = trip.Id, UserId = User.IsInRole(Roles.Guest) || User.Identity?.IsAuthenticated != true ? null : UserId, Name = name, Phone = phone, People = input.People,
                 Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()
             };
             db.BookingRequests.Add(req);

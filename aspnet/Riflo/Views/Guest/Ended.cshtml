@@ -1,0 +1,9 @@
+@{ ViewData["Title"] = T["guest.ended_title"]; }
+<div class="card">
+    <div class="empty">
+        <div class="empty__icon"><partial name="_Icon" model="@("lock")" /></div>
+        <h1 class="h4">@T["guest.ended_title"]</h1>
+        <p>@T["guest.ended_text"]</p>
+        <a class="btn btn-riflo" href="/">@T["common.home"]</a>
+    </div>
+</div>

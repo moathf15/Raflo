@@ -4,7 +4,7 @@
     ViewData["Title"] = t.Title; ViewData["Map"] = true;
     var tab = Context.Request.Query["tab"].ToString(); if (tab is not ("programme" or "buses" or "riders" or "boarding" or "notices" or "requests")) tab = "overview";
     var placeMap = Model.Places.ToDictionary(p => p.Id);
-    var active = t.Members.Where(m => m.Status == "Active").OrderBy(m => m.User!.DisplayName).ToList();
+    var active = t.Members.Where(m => m.Status == "Active").OrderBy(m => m.Name).ToList();
     var dates = Riflo.Core.Planning.Planner.TripDates(t.StartDate, t.EndDate);
     string Tab(string n) => n == tab ? "on" : "";
 }
@@ -135,13 +135,25 @@ else if (tab == "riders")
     @if (active.Count == 0) { <div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("users")" /></div><h3>@T["agency.no_members"]</h3></div> }
     else
     {
+        @if (active.Any(m => m.IsGuest)) { <p class="small text-muted px-3 pt-3 mb-0">@T["guest.riders_help"]</p> }
         <div class="table-responsive"><table class="table align-middle">
             <thead><tr><th>@T["field.display_name"]</th><th>@T["field.username"]</th><th>@T["csv.joined"]</th><th>@T["pilgrim.my_bus"]</th><th>@T["field.room"]</th><th></th></tr></thead>
             <tbody>
             @foreach (var m in active)
             {
-                <tr>
-                    <td class="cell-title">@m.User!.DisplayName</td><td class="cell-sub" dir="ltr">@m.User.UserName</td><td class="small" dir="ltr">@m.JoinedAt.ToString("yyyy-MM-dd")</td>
+                <tr id="m@(m.Id)">
+                    <td class="cell-title">@m.Name</td>
+                    <td class="cell-sub" dir="ltr">
+                        @if (m.IsGuest)
+                        {
+                            <span class="pill pill-muted mb-1">@T["guest.badge"]</span>
+                            <div class="d-flex gap-1">
+                                <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/guest-link"><button class="btn btn-whatsapp btn-sm"><partial name="_Icon" model="@("chat")" />@T["guest.send_link"]</button></form>
+                                <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/guest-link" class="js-confirm" data-confirm="@T["guest.renew_confirm"]"><input type="hidden" name="renew" value="true" /><button class="btn btn-sm btn-ghost">@T["guest.renew_link"]</button></form>
+                            </div>
+                        }
+                        else { @m.User!.UserName }
+                    </td><td class="small" dir="ltr">@m.JoinedAt.ToString("yyyy-MM-dd")</td>
                     <td>
                         <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/bus" class="d-flex gap-1">
                             <label class="visually-hidden" for="bus-@m.Id">@T["pilgrim.my_bus"]</label>
@@ -197,11 +209,11 @@ else if (tab == "boarding")
         <div class="card mb-3">
             <div class="card-header"><h2><partial name="_Icon" model="@("bus")" /> @(bus?.Name ?? T["agency.no_bus"])</h2><span class="pill @(on == g.Count() ? "pill-good" : "pill-warn")">@on / @g.Count()</span></div>
             <ul class="board-list">
-                @foreach (var m in g.OrderBy(m => Model.Boarded.Contains(m.Id)).ThenBy(m => m.User!.DisplayName))
+                @foreach (var m in g.OrderBy(m => Model.Boarded.Contains(m.Id)).ThenBy(m => m.Name))
                 {
                     bool isOn = Model.Boarded.Contains(m.Id);
                     <li id="m@(m.Id)" class="@(isOn ? "is-on" : "")">
-                        <div><div class="cell-title">@m.User!.DisplayName</div><div class="cell-sub">@(m.RoomNumber is null ? "" : T["field.room"] + " " + m.RoomNumber)</div></div>
+                        <div><div class="cell-title">@m.Name</div><div class="cell-sub">@(m.RoomNumber is null ? "" : T["field.room"] + " " + m.RoomNumber)</div></div>
                         <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/boarding">
                             <input type="hidden" name="memberId" value="@m.Id" /><input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
                             <input type="hidden" name="leg" value="@leg" /><input type="hidden" name="boarded" value="@(isOn ? "false" : "true")" />

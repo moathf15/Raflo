@@ -88,10 +88,14 @@ builder.Services.AddAuthentication(options =>
 {
     // the API (/api/...) only accepts a JWT in the Authorization header; the site's cookie is never used there,
     // so another website can not make the visitor's browser call the API
-    options.ForwardDefaultSelector = context => context.Request.Path.StartsWithSegments("/api")
-        ? JwtBearerDefaults.AuthenticationScheme
-        : CookieAuthenticationDefaults.AuthenticationScheme;
+    // a guest (no account) is known by the key in the X-Riflo-Guest header, and only when no JWT is sent
+    options.ForwardDefaultSelector = context => !context.Request.Path.StartsWithSegments("/api")
+        ? CookieAuthenticationDefaults.AuthenticationScheme
+        : context.Request.Headers.Authorization.Count == 0 && context.Request.Headers.ContainsKey(GuestAccess.Header)
+            ? GuestAccess.Scheme
+            : JwtBearerDefaults.AuthenticationScheme;
 })
+.AddScheme<AuthenticationSchemeOptions, GuestAuthHandler>(GuestAccess.Scheme, null)
 .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
 {
     options.Cookie.Name = "riflo.auth";

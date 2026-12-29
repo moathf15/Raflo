@@ -225,7 +225,7 @@
     if (document.body.dataset.sw === "on") navigator.serviceWorker.register("/sw.js").catch(() => { });
     // signing out (or arriving at the sign-in page) removes the saved pages from this phone
     const clear = () => { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("clear"); if (window.caches) caches.delete("riflo-pages-v1"); };
-    document.querySelectorAll('form[action="/account/logout"]').forEach(f => f.addEventListener("submit", clear));
+    document.querySelectorAll('form[action="/account/logout"], form[action="/g/forget"]').forEach(f => f.addEventListener("submit", clear));
     if (document.body.dataset.sw === "clear") clear();
   }
 })();

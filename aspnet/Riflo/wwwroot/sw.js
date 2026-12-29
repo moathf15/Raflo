@@ -1,8 +1,8 @@
-// RIFLO offline copy for the pilgrim: the pages under /me (bus, room, hotel, notices, programme, plans) are kept on
+// RIFLO offline copy for the pilgrim: the pages under /me (or /g for a guest without an account) (bus, room, hotel, notices, programme, plans) are kept on
 // the phone when opened online, and shown when the network drops (inside the Haram, on the bus).
 // Nothing from /account, /admin, /agency or /api is kept. Signing out deletes the copy.
-const PAGES = "riflo-pages-v1", STATIC = "riflo-static-v1";
-const keepPage = p => p === "/me" || p.startsWith("/me/") || p.startsWith("/t/");
+const PAGES = "riflo-pages-v1", STATIC = "riflo-static-v1"; // v3: guest pages
+const keepPage = p => p === "/me" || p.startsWith("/me/") || p === "/g" || (p.startsWith("/g/") && !p.startsWith("/g/k/")) || p.startsWith("/t/");
 const isStatic = p => /^\/(css|js|fonts|lib)\//.test(p) || p === "/favicon.ico";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -25,7 +25,7 @@ self.addEventListener("fetch", e => {
         return res;
       } catch {
         const cache = await caches.open(PAGES);
-        return (await cache.match(req, { ignoreSearch: false })) || (await cache.match("/me")) ||
+        return (await cache.match(req, { ignoreSearch: false })) || (await cache.match(url.pathname.startsWith("/g") ? "/g" : "/me")) ||
           new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>RIFLO</title>" +
             "<p dir=rtl>هذه الصفحة غير محفوظة على جهازك بعد. افتحها مرة وأنت متصل لتعمل بدون إنترنت.</p>" +
             "<p dir=ltr>This page is not saved on your phone yet. Open it once while online to use it offline.</p>",

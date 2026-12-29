@@ -35,7 +35,7 @@ namespace Riflo.Controllers
         /// The page to show when the API did not answer with data: sign-in again (401), not allowed (403),
         /// not found (404), too many tries (429). Null when the answer is usable (or is a form error the page shows).
         /// </summary>
-        protected async Task<IActionResult?> StopAsync<TData>(ApiResult<TData> r)
+        protected virtual async Task<IActionResult?> StopAsync<TData>(ApiResult<TData> r)
         {
             switch (r.Status)
             {
@@ -70,6 +70,33 @@ namespace Riflo.Controllers
                 new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
                 new AuthenticationProperties { IsPersistent = true, ExpiresUtc = DateTimeOffset.UtcNow.Add(TokenService.Lifetime) });
             SetLangCookie(login.Lang);
+        }
+
+        // ===================== Guests (no account) =====================
+        /// <summary>The guest key kept on this phone, if any.</summary>
+        protected string? GuestKey => Request.Cookies[GuestAccess.CookieName] is { } k && GuestAccess.LooksValid(k) ? k : null;
+
+        /// <summary>Keeps the guest's key on this phone until the end of the last day (the trip's end + 7 days).</summary>
+        protected void SetGuestCookie(string key, DateOnly until) =>
+            Response.Cookies.Append(GuestAccess.CookieName, key, new CookieOptions
+            {
+                HttpOnly = true, SameSite = SameSiteMode.Lax, IsEssential = true, Path = "/", Expires = GuestAccess.ExpiresAt(until),
+                // always Secure on the real site; only a developer's plain-http machine (phone on the local network) goes without
+                Secure = Request.IsHttps || !HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
+            });
+
+        protected void ClearGuestCookie() => Response.Cookies.Delete(GuestAccess.CookieName, new CookieOptions { Path = "/" });
+
+        /// <summary>
+        /// After a pilgrim signs up or in on a phone that was used as a guest: the guest's trip and plans move to the account.
+        /// True when something moved.
+        /// </summary>
+        protected async Task<bool> ClaimGuestAsync(LoginResult login)
+        {
+            if (login.Role != Riflo.Api.Models.Roles.Pilgrim || GuestKey is not { } key) return false;
+            var r = await Api.PostAsync("api/Pilgrim/ClaimGuest", new GuestKeyRequest(key), login.Token);
+            if (r.Ok || r.Status == HttpStatusCode.NotFound) ClearGuestCookie();
+            return r.Ok;
         }
 
         protected void SetLangCookie(string lang) =>

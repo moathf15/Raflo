@@ -116,6 +116,18 @@ namespace Riflo.Controllers
             return Redirect($"/agency/trips/{id}?tab=boarding&date={date:yyyy-MM-dd}&leg={(leg == "back" ? "back" : "go")}#m{memberId}");
         }
 
+        // a guest rider's personal link: a page that opens WhatsApp with it (the campaign picks the chat).
+        // renew: the earlier links and the guest's phone stop first.
+        [HttpPost("trips/{id:int}/members/{memberId:int}/guest-link")]
+        public async Task<IActionResult> GuestLink(int id, int memberId, bool renew)
+        {
+            var r = await Api.PostAsync($"api/Agency/Trips/{id}/Members/{memberId}/GuestLink", new GuestLinkRequest(renew));
+            if (!r.Ok) return await AfterChange(r, id, "riders");
+            ViewData["Url"] = r.Body.GetProperty("url").GetString(); ViewData["Back"] = $"/agency/trips/{id}?tab=riders#m{memberId}";
+            ViewData["Renewed"] = renew;
+            return View();
+        }
+
         [HttpPost("trips/{id:int}/members/{memberId:int}/room")]
         public async Task<IActionResult> SetRoom(int id, int memberId, string? room) =>
             await AfterChange(await Api.PostAsync($"api/Agency/Trips/{id}/Members/{memberId}/Room", new RoomRequest(room)), id, "riders");

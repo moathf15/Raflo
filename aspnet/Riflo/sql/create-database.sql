@@ -201,11 +201,13 @@ IF OBJECT_ID(N'dbo.TripMembers', N'U') IS NULL
 CREATE TABLE dbo.TripMembers (
   Id       INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_TripMembers PRIMARY KEY,
   TripId   INT          NOT NULL CONSTRAINT FK_TripMembers_Trips REFERENCES dbo.AgencyTrips (Id) ON DELETE CASCADE,
-  UserId   INT          NOT NULL CONSTRAINT FK_TripMembers_Users REFERENCES dbo.Users (Id),
-  BusId    INT          NULL CONSTRAINT FK_TripMembers_Buses REFERENCES dbo.Buses (Id),
-  Status   NVARCHAR(10) NOT NULL CONSTRAINT DF_TripMembers_Status DEFAULT (N'Active') CONSTRAINT CK_TripMembers_Status CHECK (Status IN (N'Active', N'Removed')),
-  JoinedAt DATETIME2(0) NOT NULL CONSTRAINT DF_TripMembers_Joined DEFAULT (SYSUTCDATETIME()),
-  CONSTRAINT UQ_TripMembers UNIQUE (TripId, UserId)
+  -- A rider with an account (UserId), or a guest who joined with the code and a display name only (GuestName).
+  UserId    INT          NULL CONSTRAINT FK_TripMembers_Users REFERENCES dbo.Users (Id),
+  GuestName NVARCHAR(80) NULL,
+  BusId     INT          NULL CONSTRAINT FK_TripMembers_Buses REFERENCES dbo.Buses (Id),
+  Status    NVARCHAR(10) NOT NULL CONSTRAINT DF_TripMembers_Status DEFAULT (N'Active') CONSTRAINT CK_TripMembers_Status CHECK (Status IN (N'Active', N'Removed')),
+  JoinedAt  DATETIME2(0) NOT NULL CONSTRAINT DF_TripMembers_Joined DEFAULT (SYSUTCDATETIME()),
+  CONSTRAINT CK_TripMembers_Who CHECK (UserId IS NOT NULL OR GuestName IS NOT NULL)
 );
 
 /* Counter: what happened on a campaign, per day. No user, device or address. */
@@ -242,7 +244,9 @@ CREATE TABLE dbo.TripCreationCodes (
 IF OBJECT_ID(N'dbo.PilgrimPlans', N'U') IS NULL
 CREATE TABLE dbo.PilgrimPlans (
   Id             INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_PilgrimPlans PRIMARY KEY,
-  UserId         INT           NOT NULL CONSTRAINT FK_PilgrimPlans_Users REFERENCES dbo.Users (Id),
+  -- The plan's owner: an account (UserId) or a guest rider (MemberId).
+  UserId         INT           NULL CONSTRAINT FK_PilgrimPlans_Users REFERENCES dbo.Users (Id),
+  MemberId       INT           NULL CONSTRAINT FK_PilgrimPlans_Members REFERENCES dbo.TripMembers (Id),
   AgencyTripId   INT           NULL CONSTRAINT FK_PilgrimPlans_AgencyTrips REFERENCES dbo.AgencyTrips (Id),
   Title          NVARCHAR(120) NOT NULL,
   CityId         NVARCHAR(40)  NOT NULL CONSTRAINT FK_PilgrimPlans_Cities REFERENCES dbo.Cities (Id),
@@ -264,6 +268,7 @@ CREATE TABLE dbo.PilgrimPlans (
   RawdahEnd      INT           NULL,
   CreatedAt      DATETIME2(0)  NOT NULL CONSTRAINT DF_PilgrimPlans_Created DEFAULT (SYSUTCDATETIME()),
   UpdatedAt      DATETIME2(0)  NOT NULL CONSTRAINT DF_PilgrimPlans_Updated DEFAULT (SYSUTCDATETIME()),
+  CONSTRAINT CK_PilgrimPlans_Owner CHECK (UserId IS NOT NULL OR MemberId IS NOT NULL),
   CONSTRAINT CK_PilgrimPlans_Dates CHECK (EndDate >= StartDate AND DATEDIFF(DAY, StartDate, EndDate) < 7),
   CONSTRAINT CK_PilgrimPlans_Rawdah CHECK ((RawdahDate IS NULL AND RawdahStart IS NULL AND RawdahEnd IS NULL) OR (RawdahDate IS NOT NULL AND RawdahStart IS NOT NULL AND RawdahEnd IS NOT NULL AND RawdahStart < RawdahEnd))
 );
@@ -328,6 +333,40 @@ CREATE TABLE dbo.BoardingChecks (
   CheckedAt       DATETIME2(0) NOT NULL CONSTRAINT DF_BoardingChecks_At DEFAULT (SYSUTCDATETIME()),
   CheckedByUserId INT          NOT NULL CONSTRAINT FK_BoardingChecks_Users REFERENCES dbo.Users (Id),
   CONSTRAINT UQ_BoardingChecks UNIQUE (MemberId, CheckDate, Leg)
+);
+
+/* ---------- guests (v3): a pilgrim joins with the join code and a name, no account ---------- */
+-- Databases made before v3: riders and plans may now belong to a guest rider instead of an account.
+IF COL_LENGTH(N'dbo.TripMembers', N'GuestName') IS NULL
+BEGIN
+  ALTER TABLE dbo.TripMembers DROP CONSTRAINT UQ_TripMembers;
+  ALTER TABLE dbo.TripMembers DROP CONSTRAINT FK_TripMembers_Users;
+  ALTER TABLE dbo.TripMembers ALTER COLUMN UserId INT NULL;
+  ALTER TABLE dbo.TripMembers ADD CONSTRAINT FK_TripMembers_Users FOREIGN KEY (UserId) REFERENCES dbo.Users (Id);
+  ALTER TABLE dbo.TripMembers ADD GuestName NVARCHAR(80) NULL;
+  EXEC (N'ALTER TABLE dbo.TripMembers ADD CONSTRAINT CK_TripMembers_Who CHECK (UserId IS NOT NULL OR GuestName IS NOT NULL);');
+END;
+-- one membership per account and trip (guests have no account, so the rule is only for accounts)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_TripMembers_User')
+  EXEC (N'CREATE UNIQUE INDEX UX_TripMembers_User ON dbo.TripMembers (TripId, UserId) WHERE UserId IS NOT NULL;');
+IF COL_LENGTH(N'dbo.PilgrimPlans', N'MemberId') IS NULL
+BEGIN
+  ALTER TABLE dbo.PilgrimPlans DROP CONSTRAINT FK_PilgrimPlans_Users;
+  ALTER TABLE dbo.PilgrimPlans ALTER COLUMN UserId INT NULL;
+  ALTER TABLE dbo.PilgrimPlans ADD CONSTRAINT FK_PilgrimPlans_Users FOREIGN KEY (UserId) REFERENCES dbo.Users (Id);
+  ALTER TABLE dbo.PilgrimPlans ADD MemberId INT NULL CONSTRAINT FK_PilgrimPlans_Members REFERENCES dbo.TripMembers (Id);
+  EXEC (N'ALTER TABLE dbo.PilgrimPlans ADD CONSTRAINT CK_PilgrimPlans_Owner CHECK (UserId IS NOT NULL OR MemberId IS NOT NULL);');
+END;
+
+/* A guest's key: a long random token kept on the phone (cookie) and in the personal link; only its SHA-256 hash is stored.
+   Revoked when the campaign issues a new link; useless once the rider is removed or the trip is over (+7 days). */
+IF OBJECT_ID(N'dbo.GuestTokens', N'U') IS NULL
+CREATE TABLE dbo.GuestTokens (
+  Id        INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_GuestTokens PRIMARY KEY,
+  MemberId  INT          NOT NULL CONSTRAINT FK_GuestTokens_Members REFERENCES dbo.TripMembers (Id) ON DELETE CASCADE,
+  TokenHash CHAR(64)     NOT NULL CONSTRAINT UQ_GuestTokens_Hash UNIQUE,
+  CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_GuestTokens_Created DEFAULT (SYSUTCDATETIME()),
+  RevokedAt DATETIME2(0) NULL
 );
 
 COMMIT TRANSACTION;

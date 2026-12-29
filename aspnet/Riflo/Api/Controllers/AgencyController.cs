@@ -14,6 +14,7 @@ namespace Riflo.Api.Controllers
 {
     public sealed record BusAssignRequest(int? BusId);
     public sealed record RoomRequest(string? Room);
+    public sealed record GuestLinkRequest(bool Renew);
     public sealed record NoticeRequest(string? Kind, string? Text);
     public sealed record RequestStatusRequest(string? Status);
     public sealed record BoardingRequest(int MemberId, DateOnly Date, string? Leg, bool Boarded);
@@ -214,6 +215,8 @@ namespace Riflo.Api.Controllers
             if (t is null) return NotFound();
             await db.PilgrimPlans.Where(p => p.AgencyTripId == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.AgencyTripId, (int?)null));
             await db.TripMembers.Where(m => m.TripId == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.BusId, (int?)null));
+            // guests' plans belong to their rider in this trip, so they go with it
+            await db.PilgrimPlans.Where(p => p.MemberId != null && db.TripMembers.Any(m => m.Id == p.MemberId && m.TripId == id)).ExecuteDeleteAsync();
             db.AgencyTrips.Remove(t);
             await db.SaveChangesAsync();
             return Done("msg.deleted");
@@ -290,6 +293,23 @@ namespace Riflo.Api.Controllers
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) when (r.Boarded) { /* ticked twice at once: it is already on */ }
             return Done();
+        }
+
+        // POST api/Agency/Trips/{id}/Members/{memberId}/GuestLink   body: { renew }   → { data: personal link, url: WhatsApp }
+        // A guest's personal link, to send them on WhatsApp (the campaign picks the chat: no phone number is kept).
+        // Only the hash of each key is stored, so every send makes a new key. With renew, every earlier key
+        // (the guest's phone and any link sent before) stops at once: for a link that reached someone else.
+        [HttpPost("Trips/{id:int}/Members/{memberId:int}/GuestLink")]
+        public async Task<IActionResult> GuestLink(int id, int memberId, [FromBody] GuestLinkRequest r)
+        {
+            var t = await MyTripAsync(id, full: true);
+            var m = t?.Members.FirstOrDefault(x => x.Id == memberId && x.Status == "Active" && x.IsGuest);
+            if (m is null) return NotFound();
+            if (GuestAccess.Today > GuestAccess.LastDay(t!)) return Fail("err.trip_over");
+            string key = await GuestAccess.IssueAsync(db, m.Id, r.Renew);
+            string link = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/g/k/{key}";
+            string text = T.F("guest.link_message", m.GuestName!, t!.Title, link);
+            return Ok(new { message = r.Renew ? "msg.guest_link_renewed" : null, data = link, url = $"https://wa.me/?text={Uri.EscapeDataString(text)}" });
         }
 
         // POST api/Agency/Trips/{id}/Members/{memberId}/Room   body: { room }   (empty clears it)
@@ -445,6 +465,7 @@ namespace Riflo.Api.Controllers
             if (m is null) return NotFound();
             m.Status = "Removed"; m.BusId = null; m.RoomNumber = null;
             await db.SaveChangesAsync();
+            await GuestAccess.RevokeAllAsync(db, m.Id); // a removed guest's phone and links stop at once
             return Done("msg.member_removed");
         }
 
@@ -456,10 +477,10 @@ namespace Riflo.Api.Controllers
             if (t is null) return NotFound();
             var sb = new StringBuilder();
             sb.AppendLine(string.Join(",", T["csv.bus"], T["csv.plate"], T["csv.name"], T["csv.username"], T["field.room"], T["csv.joined"]));
-            foreach (var m in t.Members.Where(m => m.Status == "Active").OrderBy(m => t.Buses.FirstOrDefault(b => b.Id == m.BusId)?.Name ?? "\uffff").ThenBy(m => m.User!.DisplayName))
+            foreach (var m in t.Members.Where(m => m.Status == "Active").OrderBy(m => t.Buses.FirstOrDefault(b => b.Id == m.BusId)?.Name ?? "\uffff").ThenBy(m => m.Name))
             {
                 var bus = t.Buses.FirstOrDefault(b => b.Id == m.BusId);
-                sb.AppendLine(string.Join(",", Csv.Cell(bus?.Name ?? T["agency.no_bus"]), Csv.Cell(bus?.PlateNumber), Csv.Cell(m.User!.DisplayName), Csv.Cell(m.User.UserName), Csv.Cell(m.RoomNumber), m.JoinedAt.ToString("yyyy-MM-dd")));
+                sb.AppendLine(string.Join(",", Csv.Cell(bus?.Name ?? T["agency.no_bus"]), Csv.Cell(bus?.PlateNumber), Csv.Cell(m.Name), Csv.Cell(m.User?.UserName ?? T["guest.badge"]), Csv.Cell(m.RoomNumber), m.JoinedAt.ToString("yyyy-MM-dd")));
             }
             return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"riders-{t.Id}.csv");
         }

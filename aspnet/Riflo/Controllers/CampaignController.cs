@@ -31,6 +31,27 @@ namespace Riflo.Controllers
             return RedirectToAction("Index", "Pilgrim");
         }
 
+        // joining as a guest: the join code and a name, no account. The key stays on this phone (cookie).
+        [HttpPost("t/{publicId}/guest"), EnableRateLimiting("auth")]
+        public async Task<IActionResult> GuestJoin(string publicId, GuestJoinInput input)
+        {
+            if (User.Identity?.IsAuthenticated == true) return RedirectToAction(nameof(Show), new { publicId });
+            var r = await Api.PostAsync($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Guest", input);
+            if (r.Ok)
+            {
+                var data = r.Body.GetProperty("data");
+                SetGuestCookie(data.GetProperty("key").GetString()!, DateOnly.Parse(data.GetProperty("until").GetString()!));
+                Flash("msg.joined");
+                return RedirectToAction("Index", "Guest");
+            }
+            if (r.Status != System.Net.HttpStatusCode.BadRequest && await StopAsync(r) is { } stop) return stop;
+            var page = await Api.GetAsync<CampaignView>($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Page");
+            if (await StopAsync(page) is { } stop2) return stop2;
+            AddErrors(r);
+            ViewData["GuestInput"] = input;
+            return View(nameof(Show), page.Data);
+        }
+
         // "Join this campaign" for someone not yet booked: a short request (kept for the campaign), then its WhatsApp
         [HttpGet("t/{publicId}/book")]
         public async Task<IActionResult> Book(string publicId)

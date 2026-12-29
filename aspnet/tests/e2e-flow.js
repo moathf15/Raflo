@@ -167,7 +167,9 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   for (const [lang, name] of [['ur', 'عبداللہ'], ['id', 'Siti'], ['en', 'Omar']]) {
     const p = await ctx(lang);
     await p.goto(publicUrl);
-    await Promise.all([p.waitForNavigation(), p.click(`main a[href^="/account/register?kind=Pilgrim&returnUrl="]`)]);
+    // the campaign page offers joining as a guest (code + name) and signing in; this pilgrim wants an account
+    must(await p.isVisible('#g-code') && await p.isVisible('#g-name'), `${lang}: campaign page offers joining with the code and a name`);
+    await p.goto(`${B}/account/register?kind=Pilgrim&returnUrl=${encodeURIComponent(new URL(publicUrl).pathname)}`);
     const u = `${lang}p${run}`;
     await p.fill('#UserName', u); await p.fill('#DisplayName', name); await p.fill('#Password', 'Pilgrim123'); await p.fill('#ConfirmPassword', 'Pilgrim123');
     await p.check('#AcceptTerms');
@@ -248,6 +250,21 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   must(roomsSeen.filter(x => x).length === 2, 'two riders see their room');
   must((await ur.locator('a.btn-whatsapp[href^="https://wa.me/"]').count()) > 0, 'pilgrim has a WhatsApp button to the campaign');
   await ur.screenshot({ path: shots + 'pilgrim-v2-ur.png', fullPage: true });
+
+  // 7c) A guest: the code and a name on the campaign page, no account. The campaign sees them and can send their link.
+  const gp = await ctx('ar');
+  await gp.goto(publicUrl);
+  await gp.fill('#g-code', suggested.toLowerCase()); await gp.fill('#g-name', 'أبو سالم');
+  await Promise.all([gp.waitForNavigation(), gp.click('form[action$="/guest"] button')]);
+  must(gp.url() === B + '/g' && (await gp.content()).includes('أبو سالم'), 'guest: joined with the code and a name, no account');
+  must((await gp.content()).includes('البوابة ٢٥'), 'guest sees the campaign notice');
+  await ag.goto(tripUrl + '?tab=riders');
+  must((await ag.locator('tbody tr').count()) === 4 && (await ag.content()).includes('أبو سالم'), 'agency sees the guest among the riders');
+  await ag.screenshot({ path: shots + 'agency-riders-guest-ar.png', fullPage: true });
+  await ag.route('https://wa.me/**', r => r.fulfill({ status: 200, body: 'wa' }));
+  await Promise.all([ag.waitForNavigation(), ag.click('form[action$="/guest-link"]:not(.js-confirm) button')]);
+  must(decodeURIComponent(await ag.locator('a.js-go').getAttribute('href')).includes('/g/k/'), 'send their link: WhatsApp with the personal link');
+  await ag.goto(tripUrl + '?tab=riders');
 
   // 8) Second agency with an unknown licence is pending; cannot see the other agency's trip.
   const ag2 = await ctx('en');

@@ -3,7 +3,9 @@ namespace Riflo.Api.Models;
 public class PilgrimPlan
 {
     public int Id { get; set; }
-    public int UserId { get; set; }
+    /// <summary>The owner: an account (UserId) or a guest rider (MemberId).</summary>
+    public int? UserId { get; set; }
+    public int? MemberId { get; set; }
     public int? AgencyTripId { get; set; }
     public string Title { get; set; } = "";
     public string CityId { get; set; } = "madinah";

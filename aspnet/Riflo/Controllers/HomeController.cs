@@ -23,7 +23,7 @@ namespace Riflo.Controllers
         public IActionResult Privacy() => View();
 
         [Route("error/{code?}")]
-        public IActionResult Error(int? code)
+        public IActionResult Error([FromRoute] int? code)
         {
             ViewData["Code"] = code ?? 500;
             Response.StatusCode = code ?? 500;
