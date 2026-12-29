@@ -7,3 +7,4 @@ __pycache__/
 *.pyc
 # packages and screenshots built for hand-off (rebuilt from git archive)
 deliver/
+aspnet/tests/e2e/
