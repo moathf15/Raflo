@@ -23,6 +23,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<PilgrimPlan> PilgrimPlans => Set<PilgrimPlan>();
     public DbSet<PlanStop> PlanStops => Set<PlanStop>();
     public DbSet<TripCreationCode> TripCreationCodes => Set<TripCreationCode>();
+    public DbSet<BookingRequest> BookingRequests => Set<BookingRequest>();
+    public DbSet<TripNotice> TripNotices => Set<TripNotice>();
+    public DbSet<BoardingCheck> BoardingChecks => Set<BoardingCheck>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -69,6 +72,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         b.Entity<AgencyTripEvent>().ToTable("AgencyTripEvents");
         b.Entity<PilgrimPlan>(e => { e.ToTable("PilgrimPlans"); e.HasMany(x => x.Stops).WithOne().HasForeignKey(s => s.PlanId); });
         b.Entity<PlanStop>(e => { e.ToTable("PlanStops"); e.HasKey(x => new { x.PlanId, x.DayIndex, x.Position }); });
+        b.Entity<BookingRequest>(e => { e.ToTable("BookingRequests"); e.HasOne(x => x.Trip).WithMany().HasForeignKey(x => x.TripId); });
+        b.Entity<TripNotice>(e => { e.ToTable("TripNotices"); e.HasOne<AgencyTrip>().WithMany(t => t.Notices).HasForeignKey(x => x.TripId); });
+        b.Entity<BoardingCheck>(e => { e.ToTable("BoardingChecks"); e.HasOne<TripMember>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.NoAction); });
         b.Entity<TripCreationCode>(e =>
         {
             e.ToTable("TripCreationCodes");

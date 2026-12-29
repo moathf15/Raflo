@@ -18,8 +18,12 @@
                     <span class="stat__icon"><partial name="_Icon" model="@("key")" /></span>
                     <div><h2 class="h6 mb-1">@T["agency.need_code_title"]</h2><p class="small text-muted mb-0">@T["agency.need_code_text"]</p></div>
                 </div>
-                <label class="form-label mt-2" for="CreationCode">@T["field.creation_code"]</label>
-                <input class="form-control code-input js-tripcode" id="CreationCode" name="CreationCode" value="@Model.CreationCode" required autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" maxlength="14" placeholder="RT-XXXX-XXXX" />
+                @if (Model.Allowance > 0)
+                {
+                    <div class="alert alert-success mb-0"><partial name="_Icon" model="@("check")" /><div>@T.F("agency.allowance_left", Model.Allowance)</div></div>
+                }
+                <label class="form-label mt-2" for="CreationCode">@T["field.creation_code"]@if (Model.Allowance > 0) { <span class="text-muted small"> (@T["common.optional"])</span> }</label>
+                <input class="form-control code-input js-tripcode" id="CreationCode" name="CreationCode" value="@Model.CreationCode" required="@(Model.Allowance == 0)" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" maxlength="14" placeholder="RT-XXXX-XXXX" />
                 <div class="field-msg">@T["help.creation_code"]</div>
             </div></div>
         }

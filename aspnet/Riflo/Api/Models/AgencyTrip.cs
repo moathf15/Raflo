@@ -20,4 +20,5 @@ public class AgencyTrip
     public List<LockedEventRow> Events { get; set; } = new();
     public List<Bus> Buses { get; set; } = new();
     public List<TripMember> Members { get; set; } = new();
+    public List<TripNotice> Notices { get; set; } = new();
 }

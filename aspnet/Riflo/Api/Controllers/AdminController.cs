@@ -12,6 +12,7 @@ namespace Riflo.Api.Controllers
 {
     public sealed record ActiveRequest(bool Active);
     public sealed record LicenseStatusRequest(string? Status);
+    public sealed record AllowanceRequest(int Allowance);
     public sealed record JoinCodeRequest(string? Code, string? WelcomeMessage, bool Clear);
 
     public sealed class AdminAgenciesPage
@@ -114,6 +115,21 @@ namespace Riflo.Api.Controllers
             var a = await db.Agencies.FindAsync(id);
             if (a is null || r.Status is not (LicenseStatuses.Pending or LicenseStatuses.Verified or LicenseStatuses.Rejected)) return NotFound();
             a.LicenseStatus = r.Status; a.LicenseCheckedAt = DateTime.UtcNow; a.VerifiedByUserId = r.Status == LicenseStatuses.Verified ? UserId : null;
+            await db.SaveChangesAsync();
+            // once verified, its trips get join codes from its name at once
+            await JoinCodes.AssignMissingAsync(db, a, UserId);
+            return Done("msg.saved");
+        }
+
+        // POST api/Admin/Agencies/{id}/Allowance   body: { allowance }   → trips this campaign may create without a code (0–50)
+        [HttpPost("Agencies/{id:int}/Allowance")]
+        public async Task<IActionResult> SetAllowance(int id, [FromBody] AllowanceRequest r)
+        {
+            var a = await db.Agencies.FindAsync(id);
+            if (a is null) return NotFound();
+            if (r.Allowance is < 0 or > 50) return Fail("err.allowance");
+            if (r.Allowance > 0 && a.LicenseStatus != LicenseStatuses.Verified) return Fail("err.agency_not_verified");
+            a.TripAllowance = r.Allowance;
             await db.SaveChangesAsync();
             return Done("msg.saved");
         }

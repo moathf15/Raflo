@@ -1,11 +1,15 @@
 @model PilgrimDashboard
-@{ ViewData["Title"] = T["nav.my_page"]; var first = Model.Memberships.FirstOrDefault(); }
+@{
+    ViewData["Title"] = T["nav.my_page"]; var first = Model.Memberships.FirstOrDefault();
+    string? Contact(AgencyTrip t) => Riflo.Api.Controllers.CampaignsController.ContactUrl(t, T.F("pilgrim.whatsapp_message", Model.User.DisplayName, t.Title));
+}
 <section class="hero-card">
     <p class="small mb-1">@T["pilgrim.welcome_line"]</p>
     <h1 class="h3 mb-2">@T.F("pilgrim.hello", Model.User.DisplayName)</h1>
     <p class="mb-3">@(first is null ? T["pilgrim.hero_none"] : T.F("pilgrim.hero_with", first.Trip!.Agency!.NameAr))</p>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-accent" href="/me/plans/new@(first is null ? "" : "?trip=" + first.Trip!.Id)"><partial name="_Icon" model="@("compass")" />@(first is null ? T["pilgrim.new_plan"] : T["pilgrim.plan_free_time"])</a>
+        @if (first is not null && Contact(first.Trip!) is { } wa) { <a class="btn btn-whatsapp" href="@wa" target="_blank" rel="noopener"><partial name="_Icon" model="@("chat")" />@T["pilgrim.whatsapp_campaign"]</a> }
         @if (Model.Plans.Count > 0) { <a class="btn btn-outline-riflo" href="/me/plans/@Model.Plans[0].Id"><partial name="_Icon" model="@("calendar")" />@Model.Plans[0].Title</a> }
     </div>
 </section>
@@ -19,18 +23,23 @@
             <span class="pill pill-good"><span class="dot"></span>@T.Date(t.StartDate) — @T.Date(t.EndDate)</span>
         </div>
         <div class="card-body d-grid gap-3">
+            <partial name="_Notices" model="t.Notices" />
             @if (!string.IsNullOrWhiteSpace(t.WelcomeMessage)) { <div class="alert alert-success mb-0 welcome"><partial name="_Icon" model="@("chat")" /><div>@t.WelcomeMessage</div></div> }
-            <div class="stats stats--2">
+            <div class="stats stats--3">
                 <div class="stat"><span class="stat__icon"><partial name="_Icon" model="@("bus")" /></span><div><div class="stat__label">@T["pilgrim.my_bus"]</div>
                     @if (m.Bus is null) { <div class="stat__sub">@T["pilgrim.no_bus_yet"]</div> } else { <div class="stat__value">@m.Bus.Name</div>@if (m.Bus.PlateNumber is not null) { <div class="stat__sub" dir="ltr">@m.Bus.PlateNumber</div> } }
+                    @if (Model.BoardedToday.TryGetValue(m.Id, out var legs)) { @foreach (var l in legs.OrderBy(x => x == "go" ? 0 : 1)) { <span class="pill pill-good mt-1"><span class="dot"></span>@T["boarding.you_" + l]</span> } }
                 </div></div>
-                <a class="stat stat--accent text-decoration-none" href="@MapLinks.GoogleMaps(new LatLng(t.HotelLat, t.HotelLng))" target="_blank" rel="noopener"><span class="stat__icon"><partial name="_Icon" model="@("pin")" /></span><div><div class="stat__label">@T["pilgrim.hotel"]</div><div class="cell-title">@t.HotelName</div><div class="stat__sub">@T["pilgrim.open_map"]</div></div></a>
+                <div class="stat"><span class="stat__icon"><partial name="_Icon" model="@("door")" /></span><div><div class="stat__label">@T["field.room"]</div>
+                    @if (m.RoomNumber is null) { <div class="stat__sub">@T["pilgrim.no_room_yet"]</div> } else { <div class="stat__value" dir="ltr">@m.RoomNumber</div> }
+                </div></div>
+                <a class="stat stat--accent text-decoration-none" href="@MapLinks.Directions(new LatLng(t.HotelLat, t.HotelLng))" target="_blank" rel="noopener"><span class="stat__icon"><partial name="_Icon" model="@("pin")" /></span><div><div class="stat__label">@T["pilgrim.hotel"]</div><div class="cell-title">@t.HotelName</div><div class="stat__sub">@T["pilgrim.directions"]</div></div></a>
             </div>
             <details class="section-box"><summary class="cell-title">@T["campaign.programme"] · @t.Events.Count</summary><div class="mt-3"><partial name="_Programme" model="(t, Model.Places)" /></div></details>
         </div>
         <div class="card-footer d-flex flex-wrap gap-2">
             <a class="btn btn-riflo btn-sm" href="/me/plans/new?trip=@t.Id"><partial name="_Icon" model="@("compass")" />@T["pilgrim.plan_free_time"]</a>
-            @if (a.GuideWhatsApp is not null) { <a class="btn btn-sm" href="https://wa.me/@a.GuideWhatsApp" target="_blank" rel="noopener"><partial name="_Icon" model="@("chat")" />@T["campaign.talk_to_guide"]</a> }
+            @if (Contact(t) is { } link) { <a class="btn btn-whatsapp btn-sm" href="@link" target="_blank" rel="noopener"><partial name="_Icon" model="@("chat")" />@T["pilgrim.whatsapp_campaign"]</a> }
             <a class="btn btn-sm" href="/t/@t.PublicId"><partial name="_Icon" model="@("link")" />@T["pilgrim.campaign_page"]</a>
             <form method="post" asp-antiforgery="true" action="/me/leave/@t.Id" class="js-confirm ms-auto" data-confirm="@T["pilgrim.leave_confirm"]"><button class="btn btn-sm btn-ghost text-danger">@T["pilgrim.leave"]</button></form>
         </div>

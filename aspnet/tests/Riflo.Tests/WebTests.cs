@@ -73,7 +73,7 @@ public class WebTests(SqlFixture db)
     [SqlFact]
     public void Scripts_create_every_table_and_the_catalogue()
     {
-        Assert.Equal(16, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
+        Assert.Equal(19, (int)db.Scalar("SELECT COUNT(*) FROM sys.tables")!);
         Assert.Equal(42, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places")!);
         Assert.Equal(35, (int)db.Scalar("SELECT COUNT(*) FROM dbo.Places WHERE Status = N'published'")!);
         Assert.Equal(126, (int)db.Scalar("SELECT COUNT(*) FROM dbo.PlaceTranslations")!);
@@ -200,6 +200,82 @@ public class WebTests(SqlFixture db)
         // Another pilgrim cannot open that plan.
         var stranger = await RegisterAsync("Pilgrim", U("stranger"));
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(plan.Headers.Location!.ToString())).StatusCode);
+    }
+
+    [SqlFact]
+    public async Task Allowance_auto_join_code_booking_notices_boarding_and_room()
+    {
+        // A licensed (registry) campaign is verified at once; the admin gives it an allowance of one trip.
+        var lic = "77" + Random.Shared.Next(10000000, 99999999);
+        db.Scalar("INSERT INTO dbo.LicensedCompanies (LicenseNumber, NameAr, Kind) VALUES (@n, N'مرخصة', N'umrah')", ("@n", lic));
+        var ownerName = U("allow");
+        var owner = await RegisterAsync("Agency", ownerName, lic, "Allow Tours");
+        int agencyId = (int)db.Scalar("SELECT a.Id FROM dbo.Agencies a JOIN dbo.Users u ON u.Id = a.OwnerUserId WHERE u.UserName = @u", ("@u", ownerName))!;
+        var admin = await AdminAsync();
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(admin, "/admin/agencies", $"/admin/agencies/{agencyId}/allowance", new() { ["allowance"] = "1" })).StatusCode);
+        Assert.Equal(1, (int)db.Scalar("SELECT TripAllowance FROM dbo.Agencies WHERE Id = @id", ("@id", agencyId))!);
+        Assert.Contains("allowance", (await owner.GetStringAsync("/agency/trips/new")).ToLowerInvariant());
+
+        // No code: the allowance is used once; the trip has a join code from the English name at once.
+        var ok = await PostAsync(owner, "/agency/trips/new", "/agency/trips/save", TripForm(null));
+        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
+        var tripId = int.Parse(ok.Headers.Location!.ToString().Split('/').Last());
+        Assert.Equal(0, (int)db.Scalar("SELECT TripAllowance FROM dbo.Agencies WHERE Id = @id", ("@id", agencyId))!);
+        var joinCode = (string)db.Scalar("SELECT JoinCode FROM dbo.AgencyTrips WHERE Id = @id", ("@id", tripId))!;
+        Assert.StartsWith("ALLOW-", joinCode);
+        // The allowance is gone: the next trip needs a code again.
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(owner, "/agency/trips/new", "/agency/trips/save", TripForm(null))).StatusCode);
+
+        // A visitor sends a booking request: it is kept, then the page opens the campaign's WhatsApp with the request number.
+        db.Scalar("UPDATE dbo.Agencies SET BookingWhatsApp = N'966500000001' WHERE Id = @id", ("@id", agencyId));
+        var publicId = (string)db.Scalar("SELECT PublicId FROM dbo.AgencyTrips WHERE Id = @id", ("@id", tripId))!;
+        var visitor = Client();
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(visitor, $"/t/{publicId}/book", $"/t/{publicId}/book", new() { ["Name"] = "A", ["People"] = "2" })).StatusCode);
+        Assert.Equal(0, (int)db.Scalar("SELECT COUNT(*) FROM dbo.BookingRequests WHERE TripId = @id", ("@id", tripId))!);
+        var booked = await PostAsync(visitor, $"/t/{publicId}/book", $"/t/{publicId}/book", new() { ["Name"] = "Ahmad", ["People"] = "3", ["Phone"] = "0500000002" });
+        var html = await booked.Content.ReadAsStringAsync();
+        Assert.Contains("https://wa.me/966500000001?text=", html);
+        int reqId = (int)db.Scalar("SELECT Id FROM dbo.BookingRequests WHERE TripId = @id", ("@id", tripId))!;
+        Assert.Contains("#" + reqId, html);
+        Assert.Equal("966500000002", db.Scalar("SELECT Phone FROM dbo.BookingRequests WHERE Id = @id", ("@id", reqId)));
+        // The campaign sees it and marks it confirmed; another campaign cannot.
+        Assert.Contains("Ahmad", await owner.GetStringAsync($"/agency/trips/{tripId}?tab=requests"));
+        var intruder = await RegisterAsync("Agency", U("intr"), "34" + Random.Shared.Next(10000000, 99999999));
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(intruder, "/agency", $"/agency/trips/{tripId}/requests/{reqId}/status", new() { ["status"] = "Declined" })).StatusCode);
+        await PostAsync(owner, $"/agency/trips/{tripId}?tab=requests", $"/agency/trips/{tripId}/requests/{reqId}/status", new() { ["status"] = "Confirmed" });
+        Assert.Equal("Confirmed", db.Scalar("SELECT Status FROM dbo.BookingRequests WHERE Id = @id", ("@id", reqId)));
+
+        // A pilgrim joins with the automatic code, then sees the notice, the room and that they boarded; and a WhatsApp button.
+        var pilgrimName = U("rider");
+        var pilgrim = await RegisterAsync("Pilgrim", pilgrimName);
+        await PostAsync(pilgrim, "/me", "/me/join", new() { ["code"] = joinCode });
+        int memberId = (int)db.Scalar("SELECT Id FROM dbo.TripMembers WHERE TripId = @id", ("@id", tripId))!;
+        await PostAsync(owner, $"/agency/trips/{tripId}?tab=notices", $"/agency/trips/{tripId}/notices", new() { ["kind"] = "meeting", ["text"] = "Gate 25 at 8:30" });
+        await PostAsync(owner, $"/agency/trips/{tripId}?tab=riders", $"/agency/trips/{tripId}/members/{memberId}/room", new() { ["room"] = "1204" });
+        var day = (DateTime)db.Scalar("SELECT StartDate FROM dbo.AgencyTrips WHERE Id = @id", ("@id", tripId))!;
+        var board = await PostAsync(owner, $"/agency/trips/{tripId}?tab=boarding", $"/agency/trips/{tripId}/boarding",
+            new() { ["memberId"] = memberId.ToString(), ["date"] = day.ToString("yyyy-MM-dd"), ["leg"] = "go", ["boarded"] = "true" });
+        Assert.Equal(HttpStatusCode.Redirect, board.StatusCode);
+        Assert.Equal(1, (int)db.Scalar("SELECT COUNT(*) FROM dbo.BoardingChecks WHERE MemberId = @m", ("@m", memberId))!);
+        // a day outside the trip is refused
+        await PostAsync(owner, $"/agency/trips/{tripId}?tab=boarding", $"/agency/trips/{tripId}/boarding",
+            new() { ["memberId"] = memberId.ToString(), ["date"] = "2030-01-01", ["leg"] = "go", ["boarded"] = "true" });
+        Assert.Equal(1, (int)db.Scalar("SELECT COUNT(*) FROM dbo.BoardingChecks WHERE MemberId = @m", ("@m", memberId))!);
+        var me = await pilgrim.GetStringAsync("/me");
+        Assert.Contains("Gate 25 at 8:30", me);
+        Assert.Contains("1204", me);
+        Assert.Contains("https://wa.me/966500000001?text=", me);
+        // the notice is for riders: a visitor of the public page does not see it
+        Assert.DoesNotContain("Gate 25 at 8:30", await Client().GetStringAsync($"/t/{publicId}"));
+        // the room is in the riders' list (CSV)
+        Assert.Contains("1204", await owner.GetStringAsync($"/agency/trips/{tripId}/riders.csv"));
+        // untick: off the bus again
+        await PostAsync(owner, $"/agency/trips/{tripId}?tab=boarding", $"/agency/trips/{tripId}/boarding",
+            new() { ["memberId"] = memberId.ToString(), ["date"] = day.ToString("yyyy-MM-dd"), ["leg"] = "go", ["boarded"] = "false" });
+        Assert.Equal(0, (int)db.Scalar("SELECT COUNT(*) FROM dbo.BoardingChecks WHERE MemberId = @m", ("@m", memberId))!);
+        // the trip can still be deleted with its notices, requests and boarding rows
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(owner, "/agency", $"/agency/trips/{tripId}/delete", new())).StatusCode);
+        Assert.Equal(0, (int)db.Scalar("SELECT COUNT(*) FROM dbo.BookingRequests WHERE TripId = @id", ("@id", tripId))!);
     }
 
     [SqlFact]

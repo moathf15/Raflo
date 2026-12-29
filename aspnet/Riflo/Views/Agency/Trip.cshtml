@@ -2,7 +2,7 @@
 @{
     var t = Model.Trip; var s = Model.Stats;
     ViewData["Title"] = t.Title; ViewData["Map"] = true;
-    var tab = Context.Request.Query["tab"].ToString(); if (tab is not ("programme" or "buses" or "riders")) tab = "overview";
+    var tab = Context.Request.Query["tab"].ToString(); if (tab is not ("programme" or "buses" or "riders" or "boarding" or "notices" or "requests")) tab = "overview";
     var placeMap = Model.Places.ToDictionary(p => p.Id);
     var active = t.Members.Where(m => m.Status == "Active").OrderBy(m => m.User!.DisplayName).ToList();
     var dates = Riflo.Core.Planning.Planner.TripDates(t.StartDate, t.EndDate);
@@ -25,6 +25,9 @@
     <a class="@Tab("programme")" href="?tab=programme">@T["campaign.programme"] · @t.Events.Count</a>
     <a class="@Tab("buses")" href="?tab=buses">@T["stat.buses"] · @t.Buses.Count</a>
     <a class="@Tab("riders")" href="?tab=riders">@T["agency.tab_riders"] · @active.Count</a>
+    <a class="@Tab("boarding")" href="?tab=boarding">@T["boarding.tab"]</a>
+    <a class="@Tab("notices")" href="?tab=notices">@T["notice.tab"] · @Model.Notices.Count</a>
+    <a class="@Tab("requests")" href="?tab=requests">@T["request.tab"]@if (s.NewRequests > 0) { <span class="badge-dot">@s.NewRequests</span> } else { <text> · @s.Requests</text> }</a>
 </nav>
 
 @if (tab == "overview")
@@ -36,6 +39,7 @@
         <partial name="_Stat" model="@(("check", T["stat.riders"], s.Assigned, (string?)null, (string?)null))" />
         <partial name="_Stat" model="@(("alert", T["stat.unassigned"], s.Unassigned, (string?)null, s.Unassigned > 0 ? "warn" : null))" />
         <partial name="_Stat" model="@(("link", T["stat.link_opened"], s.LinkOpened, (string?)T.F("stat.plans_and_clicks", s.PlanCreated, s.JoinClicked), "accent"))" />
+        <partial name="_Stat" model="@(("inbox", T["stat.requests"], s.Requests, (string?)T.F("stat.requests_sub", s.NewRequests, s.Confirmed), s.NewRequests > 0 ? "warn" : null))" />
     </div>
     <div class="grid-side">
         <div class="card"><div class="card-header"><h2>@T["agency.share_link"]</h2></div><div class="card-body d-grid gap-3">
@@ -118,7 +122,7 @@ else if (tab == "buses")
         <div><div class="card"><div class="card-header"><h2>@T["agency.add_bus"]</h2></div><div class="card-body"><partial name="_BusForm" model="(t.Id, (Bus?)null)" /></div></div></div>
     </div>
 }
-else
+else if (tab == "riders")
 {
     <div class="card">
     <div class="card-header">
@@ -132,7 +136,7 @@ else
     else
     {
         <div class="table-responsive"><table class="table align-middle">
-            <thead><tr><th>@T["field.display_name"]</th><th>@T["field.username"]</th><th>@T["csv.joined"]</th><th>@T["pilgrim.my_bus"]</th><th></th></tr></thead>
+            <thead><tr><th>@T["field.display_name"]</th><th>@T["field.username"]</th><th>@T["csv.joined"]</th><th>@T["pilgrim.my_bus"]</th><th>@T["field.room"]</th><th></th></tr></thead>
             <tbody>
             @foreach (var m in active)
             {
@@ -148,11 +152,128 @@ else
                             <noscript><button class="btn btn-sm btn">@T["common.save"]</button></noscript>
                         </form>
                     </td>
+                    <td>
+                        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/room" class="d-flex gap-1 room-form">
+                            <label class="visually-hidden" for="room-@m.Id">@T["field.room"]</label>
+                            <input class="form-control form-control-sm" id="room-@m.Id" name="room" value="@m.RoomNumber" maxlength="20" dir="ltr" />
+                            <button class="btn btn-sm" aria-label="@T["common.save"] @T["field.room"]"><partial name="_Icon" model="@("check")" /></button>
+                        </form>
+                    </td>
                     <td><form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/members/@m.Id/remove" class="js-confirm" data-confirm="@T["agency.remove_member_confirm"]"><button class="btn btn-outline-danger btn-sm">@T["common.remove"]</button></form></td>
                 </tr>
             }
             </tbody>
         </table></div>
     }
+    </div>
+}
+else if (tab == "boarding")
+{
+    var day = Model.BoardingDate; var leg = Model.BoardingLeg;
+    var boardedCount = active.Count(m => Model.Boarded.Contains(m.Id));
+    <div class="card mb-3"><div class="card-body d-grid gap-3"><div class="d-flex flex-wrap gap-3 align-items-end justify-content-between">
+        <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+            <input type="hidden" name="tab" value="boarding" />
+            <div><label class="form-label" for="b-date">@T["boarding.day"]</label>
+                <select class="form-select js-autosubmit" id="b-date" name="date">@foreach (var d in dates) { <option value="@d.ToString("yyyy-MM-dd")" selected="@(d == day)">@T.Date(d)</option> }</select></div>
+            <div class="seg" role="group" aria-label="@T["boarding.leg"]">
+                <a class="@(leg == "go" ? "on" : "")" href="?tab=boarding&date=@day.ToString("yyyy-MM-dd")&leg=go">@T["boarding.go"]</a>
+                <a class="@(leg == "back" ? "on" : "")" href="?tab=boarding&date=@day.ToString("yyyy-MM-dd")&leg=back">@T["boarding.back"]</a>
+            </div>
+            <noscript><button class="btn btn-sm">@T["common.show"]</button></noscript>
+        </form>
+        <div class="text-end">
+            <div class="stat__value">@boardedCount / @active.Count</div>
+            <div class="cell-sub">@T["boarding.on_board"]</div>
+        </div>
+    </div>
+    <progress class="bar @(boardedCount < active.Count ? "warn" : "")" max="@Math.Max(1, active.Count)" value="@boardedCount">@boardedCount / @active.Count</progress>
+    </div></div>
+    @if (active.Count == 0) { <div class="card"><div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("clipboard")" /></div><h3>@T["agency.no_members"]</h3></div></div> }
+    @foreach (var g in active.GroupBy(m => m.BusId).OrderBy(g => g.Key is null ? 1 : 0).ThenBy(g => t.Buses.FirstOrDefault(b => b.Id == g.Key)?.Name))
+    {
+        var bus = t.Buses.FirstOrDefault(b => b.Id == g.Key);
+        var on = g.Count(m => Model.Boarded.Contains(m.Id));
+        <div class="card mb-3">
+            <div class="card-header"><h2><partial name="_Icon" model="@("bus")" /> @(bus?.Name ?? T["agency.no_bus"])</h2><span class="pill @(on == g.Count() ? "pill-good" : "pill-warn")">@on / @g.Count()</span></div>
+            <ul class="board-list">
+                @foreach (var m in g.OrderBy(m => Model.Boarded.Contains(m.Id)).ThenBy(m => m.User!.DisplayName))
+                {
+                    bool isOn = Model.Boarded.Contains(m.Id);
+                    <li id="m@(m.Id)" class="@(isOn ? "is-on" : "")">
+                        <div><div class="cell-title">@m.User!.DisplayName</div><div class="cell-sub">@(m.RoomNumber is null ? "" : T["field.room"] + " " + m.RoomNumber)</div></div>
+                        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/boarding">
+                            <input type="hidden" name="memberId" value="@m.Id" /><input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+                            <input type="hidden" name="leg" value="@leg" /><input type="hidden" name="boarded" value="@(isOn ? "false" : "true")" />
+                            @if (isOn) { <button class="btn btn-sm btn-board on" aria-pressed="true"><partial name="_Icon" model="@("check")" />@T["boarding.boarded"]</button> }
+                            else { <button class="btn btn-sm btn-board" aria-pressed="false">@T["boarding.mark"]</button> }
+                        </form>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+    <p class="small text-muted">@T["boarding.help"]</p>
+}
+else if (tab == "notices")
+{
+    <div class="grid-side">
+        <div class="d-grid gap-2 align-content-start">
+            @if (Model.Notices.Count == 0) { <div class="card"><div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("bell")" /></div><h3>@T["notice.none"]</h3><p class="mb-0">@T["notice.help"]</p></div></div> }
+            @foreach (var n in Model.Notices)
+            {
+                <div class="card"><div class="card-body d-flex gap-2 justify-content-between">
+                    <div class="flex-grow-1"><partial name="_Notices" model="@(new[] { n })" /></div>
+                    <div class="d-grid gap-1 align-content-start">
+                        <a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text=@Uri.EscapeDataString(T["notice." + n.Kind] + " — " + t.Title + "\n" + n.Text + "\n" + Model.PublicUrl)"><partial name="_Icon" model="@("chat")" />@T["notice.share"]</a>
+                        <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/notices/@n.Id/delete" class="js-confirm" data-confirm="@T["common.confirm_delete"]"><button class="btn btn-sm btn-outline-danger w-100">@T["common.delete"]</button></form>
+                    </div>
+                </div></div>
+            }
+        </div>
+        <div><div class="card"><div class="card-header"><h2>@T["notice.new"]</h2></div><div class="card-body">
+            <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/notices" class="d-grid gap-3">
+                <fieldset><legend class="form-label">@T["notice.kind"]</legend>
+                    <div class="d-flex flex-wrap gap-2">@foreach (var k in TripNotice.Kinds) { <input type="radio" class="btn-check" id="nk-@k" name="kind" value="@k" checked="@(k == "general")" /><label class="chip" for="nk-@k">@T["notice." + k]</label> }</div></fieldset>
+                <div><label class="form-label" for="n-text">@T["notice.text"]</label><textarea class="form-control" id="n-text" name="text" rows="3" minlength="3" maxlength="300" required placeholder="@T["notice.placeholder"]"></textarea></div>
+                <button class="btn btn-riflo"><partial name="_Icon" model="@("bell")" />@T["notice.send"]</button>
+                <p class="small text-muted mb-0">@T["notice.help"]</p>
+            </form>
+        </div></div></div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header"><h2>@T["request.tab"]</h2><span class="cell-sub">@T.F("stat.requests_sub", s.NewRequests, s.Confirmed)</span></div>
+        @if (Model.Requests.Count == 0) { <div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("inbox")" /></div><h3>@T["request.none"]</h3><p class="mb-0">@T["request.help"]</p></div> }
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th>#</th><th>@T["booking.name"]</th><th>@T["booking.people"]</th><th>@T["booking.phone"]</th><th>@T["booking.note"]</th><th>@T["csv.joined"]</th><th>@T["field.status"]</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td dir="ltr">@r.Id</td>
+                        <td class="cell-title">@r.Name</td>
+                        <td>@r.People</td>
+                        <td>@if (r.Phone is not null) { <a class="btn btn-sm btn-whatsapp" dir="ltr" target="_blank" rel="noopener" href="https://wa.me/@r.Phone?text=@Uri.EscapeDataString(T.F("request.reply_message", r.Name, t.Title, r.Id))"><partial name="_Icon" model="@("chat")" />@r.Phone</a> } else { <span class="text-muted small">@T["request.no_phone"]</span> }</td>
+                        <td class="small">@r.Note</td>
+                        <td class="small" dir="ltr">@r.CreatedAt.AddHours(3).ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>
+                            <form method="post" asp-antiforgery="true" action="/agency/trips/@t.Id/requests/@r.Id/status">
+                                <label class="visually-hidden" for="rs-@r.Id">@T["field.status"]</label>
+                                <select class="form-select form-select-sm js-autosubmit status-@r.Status.ToLowerInvariant()" id="rs-@r.Id" name="status">
+                                    @foreach (var st in BookingStatuses.All) { <option value="@st" selected="@(st == r.Status)">@T["request." + st]</option> }
+                                </select>
+                                <noscript><button class="btn btn-sm">@T["common.save"]</button></noscript>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
     </div>
 }

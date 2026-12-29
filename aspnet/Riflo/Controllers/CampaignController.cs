@@ -31,14 +31,34 @@ namespace Riflo.Controllers
             return RedirectToAction("Index", "Pilgrim");
         }
 
-        // "Join this campaign" for someone not yet booked: opens the agency's booking contact
+        // "Join this campaign" for someone not yet booked: a short request (kept for the campaign), then its WhatsApp
         [HttpGet("t/{publicId}/book")]
         public async Task<IActionResult> Book(string publicId)
         {
-            var r = await Api.PostAsync($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Book");
+            var r = await Api.GetAsync<CampaignView>($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Page");
             if (await StopAsync(r) is { } stop) return stop;
-            string? url = r.Body.GetProperty("url").ValueKind == JsonValueKind.String ? r.Body.GetProperty("url").GetString() : null;
-            return url is null ? RedirectToAction(nameof(Show), new { publicId }) : Redirect(url);
+            if (!r.Data!.Verified) return NotFound();
+            ViewData["Campaign"] = r.Data;
+            return View(new BookingInput { Name = r.Data.VisitorName ?? "" });
+        }
+
+        [HttpPost("t/{publicId}/book"), EnableRateLimiting("auth")]
+        public async Task<IActionResult> Book(string publicId, BookingInput input)
+        {
+            var r = await Api.PostAsync($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Book", input);
+            if (r.Ok)
+            {
+                // a page, not a redirect: the site's CSP (form-action 'self') would stop a form from leaving for WhatsApp
+                string? url = r.Body.GetProperty("url").ValueKind == JsonValueKind.String ? r.Body.GetProperty("url").GetString() : null;
+                ViewData["Url"] = url; ViewData["RequestId"] = r.Body.GetProperty("data").GetInt32(); ViewData["PublicId"] = publicId;
+                return View("Booked");
+            }
+            if (r.Status != System.Net.HttpStatusCode.BadRequest && await StopAsync(r) is { } stop) return stop;
+            AddErrors(r);
+            var page = await Api.GetAsync<CampaignView>($"api/Campaigns/{Uri.EscapeDataString(publicId)}/Page");
+            if (await StopAsync(page) is { } stop2) return stop2;
+            ViewData["Campaign"] = page.Data;
+            return View(input);
         }
     }
 }

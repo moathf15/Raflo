@@ -270,4 +270,57 @@ CREATE TABLE dbo.PlanStops (
   CONSTRAINT PK_PlanStops PRIMARY KEY (PlanId, DayIndex, Position)
 );
 
+
+/* ---------- field operations and bookings (v2) ---------- */
+-- Trips the admin allows a verified campaign to create without asking for a code each time (0 = codes only).
+IF COL_LENGTH(N'dbo.Agencies', N'TripAllowance') IS NULL
+  ALTER TABLE dbo.Agencies ADD TripAllowance INT NOT NULL CONSTRAINT DF_Agencies_TripAllowance DEFAULT (0) WITH VALUES;
+-- The rider's hotel room, set by the campaign (shown to that rider only).
+IF COL_LENGTH(N'dbo.TripMembers', N'RoomNumber') IS NULL
+  ALTER TABLE dbo.TripMembers ADD RoomNumber NVARCHAR(20) NULL;
+
+/* A booking request from the campaign page: kept so the campaign can follow it up and count what RIFLO brought. */
+IF OBJECT_ID(N'dbo.BookingRequests', N'U') IS NULL
+CREATE TABLE dbo.BookingRequests (
+  Id         INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_BookingRequests PRIMARY KEY,
+  TripId     INT           NOT NULL CONSTRAINT FK_BookingRequests_Trips REFERENCES dbo.AgencyTrips (Id) ON DELETE CASCADE,
+  UserId     INT           NULL CONSTRAINT FK_BookingRequests_Users REFERENCES dbo.Users (Id),
+  Name       NVARCHAR(80)  NOT NULL,
+  Phone      NVARCHAR(20)  NULL,
+  People     INT           NOT NULL CONSTRAINT CK_BookingRequests_People CHECK (People BETWEEN 1 AND 50),
+  Note       NVARCHAR(300) NULL,
+  Status     NVARCHAR(12)  NOT NULL CONSTRAINT DF_BookingRequests_Status DEFAULT (N'New')
+             CONSTRAINT CK_BookingRequests_Status CHECK (Status IN (N'New', N'Contacted', N'Confirmed', N'Declined')),
+  CreatedAt  DATETIME2(0)  NOT NULL CONSTRAINT DF_BookingRequests_Created DEFAULT (SYSUTCDATETIME()),
+  UpdatedAt  DATETIME2(0)  NULL
+);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BookingRequests_Trip')
+CREATE INDEX IX_BookingRequests_Trip ON dbo.BookingRequests (TripId, Status);
+
+/* Notices from the campaign to its riders: a new meeting point, a changed time, anything urgent. */
+IF OBJECT_ID(N'dbo.TripNotices', N'U') IS NULL
+CREATE TABLE dbo.TripNotices (
+  Id              INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_TripNotices PRIMARY KEY,
+  TripId          INT           NOT NULL CONSTRAINT FK_TripNotices_Trips REFERENCES dbo.AgencyTrips (Id) ON DELETE CASCADE,
+  Kind            NVARCHAR(12)  NOT NULL CONSTRAINT CK_TripNotices_Kind CHECK (Kind IN (N'general', N'meeting', N'time', N'urgent')),
+  Text            NVARCHAR(300) NOT NULL,
+  CreatedByUserId INT           NOT NULL CONSTRAINT FK_TripNotices_Users REFERENCES dbo.Users (Id),
+  CreatedAt       DATETIME2(0)  NOT NULL CONSTRAINT DF_TripNotices_Created DEFAULT (SYSUTCDATETIME())
+);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TripNotices_Trip')
+CREATE INDEX IX_TripNotices_Trip ON dbo.TripNotices (TripId, CreatedAt DESC);
+
+/* Bus boarding: the guide ticks each rider who got on, per day and leg (go / back). */
+IF OBJECT_ID(N'dbo.BoardingChecks', N'U') IS NULL
+CREATE TABLE dbo.BoardingChecks (
+  Id              INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_BoardingChecks PRIMARY KEY,
+  TripId          INT          NOT NULL CONSTRAINT FK_BoardingChecks_Trips REFERENCES dbo.AgencyTrips (Id) ON DELETE CASCADE,
+  MemberId        INT          NOT NULL CONSTRAINT FK_BoardingChecks_Members REFERENCES dbo.TripMembers (Id),
+  CheckDate       DATE         NOT NULL,
+  Leg             NVARCHAR(6)  NOT NULL CONSTRAINT CK_BoardingChecks_Leg CHECK (Leg IN (N'go', N'back')),
+  CheckedAt       DATETIME2(0) NOT NULL CONSTRAINT DF_BoardingChecks_At DEFAULT (SYSUTCDATETIME()),
+  CheckedByUserId INT          NOT NULL CONSTRAINT FK_BoardingChecks_Users REFERENCES dbo.Users (Id),
+  CONSTRAINT UQ_BoardingChecks UNIQUE (MemberId, CheckDate, Leg)
+);
+
 COMMIT TRANSACTION;

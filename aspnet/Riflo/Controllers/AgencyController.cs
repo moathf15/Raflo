@@ -70,6 +70,7 @@ namespace Riflo.Controllers
             if (r.Ok) { Flash("msg.saved"); return RedirectToAction(nameof(Trip), new { id = r.Body.GetProperty("data").GetInt32() }); }
             if (await StopAsync(r) is { } stop) return stop;
             AddErrors(r);
+            if (input.Id == 0) input.Allowance = (await Api.GetAsync<TripInput>("api/Agency/Trips/New")).Data?.Allowance ?? 0;
             return View("TripForm", input);
         }
 
@@ -83,11 +84,41 @@ namespace Riflo.Controllers
         }
 
         [HttpGet("trips/{id:int}")]
-        public async Task<IActionResult> Trip(int id)
+        public async Task<IActionResult> Trip(int id, string? date, string? leg)
         {
-            var r = await Api.GetAsync<TripDetail>($"api/Agency/Trips/{id}");
+            var q = new List<string>();
+            if (DateOnly.TryParseExact(date, "yyyy-MM-dd", out var d)) q.Add("date=" + d.ToString("yyyy-MM-dd"));
+            if (leg is "go" or "back") q.Add("leg=" + leg);
+            var r = await Api.GetAsync<TripDetail>($"api/Agency/Trips/{id}" + (q.Count > 0 ? "?" + string.Join("&", q) : ""));
             return await StopAsync(r) ?? View(r.Data);
         }
+
+        // a notice to the trip's riders (meeting point, time change, urgent)
+        [HttpPost("trips/{id:int}/notices")]
+        public async Task<IActionResult> AddNotice(int id, string? kind, string? text) =>
+            await AfterChange(await Api.PostAsync($"api/Agency/Trips/{id}/Notices", new NoticeRequest(kind, text)), id, "notices");
+
+        [HttpPost("trips/{id:int}/notices/{noticeId:int}/delete")]
+        public async Task<IActionResult> DeleteNotice(int id, int noticeId) =>
+            await AfterChange(await Api.PostAsync($"api/Agency/Trips/{id}/Notices/{noticeId}/Delete"), id, "notices");
+
+        [HttpPost("trips/{id:int}/requests/{requestId:int}/status")]
+        public async Task<IActionResult> SetRequestStatus(int id, int requestId, string? status) =>
+            await AfterChange(await Api.PostAsync($"api/Agency/Trips/{id}/Requests/{requestId}/Status", new RequestStatusRequest(status)), id, "requests");
+
+        // ticks a rider on (or off) the bus for a day and leg; comes back to the same list
+        [HttpPost("trips/{id:int}/boarding")]
+        public async Task<IActionResult> Boarding(int id, int memberId, DateOnly date, string leg, bool boarded)
+        {
+            var r = await Api.PostAsync($"api/Agency/Trips/{id}/Boarding", new BoardingRequest(memberId, date, leg, boarded));
+            if (r.Status != HttpStatusCode.BadRequest && await StopAsync(r) is { } stop) return stop;
+            if (!r.Ok) Flash(r.Message ?? "err.save", "danger");
+            return Redirect($"/agency/trips/{id}?tab=boarding&date={date:yyyy-MM-dd}&leg={(leg == "back" ? "back" : "go")}#m{memberId}");
+        }
+
+        [HttpPost("trips/{id:int}/members/{memberId:int}/room")]
+        public async Task<IActionResult> SetRoom(int id, int memberId, string? room) =>
+            await AfterChange(await Api.PostAsync($"api/Agency/Trips/{id}/Members/{memberId}/Room", new RoomRequest(room)), id, "riders");
 
         [HttpPost("trips/{tripId:int}/events")]
         public async Task<IActionResult> SaveEvent(int tripId, EventInput input) =>

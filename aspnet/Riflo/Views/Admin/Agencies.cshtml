@@ -12,7 +12,7 @@
 @if (Model.Count == 0) { <div class="empty"><div class="empty__icon"><partial name="_Icon" model="@("building")" /></div><h3>—</h3></div> }
 else {
 <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>@T["field.agency_name_ar"]</th><th>@T["field.license_number"]</th><th>@T["admin.in_registry"]</th><th>@T["field.cr_number"]</th><th>@T["field.status"]</th><th>@T["stat.trips"]</th><th></th></tr></thead>
+    <thead><tr><th>@T["field.agency_name_ar"]</th><th>@T["field.license_number"]</th><th>@T["admin.in_registry"]</th><th>@T["field.cr_number"]</th><th>@T["field.status"]</th><th>@T["stat.trips"]</th><th>@T["admin.allowance"]</th><th></th></tr></thead>
     <tbody>
     @foreach (var a in Model)
     {
@@ -24,6 +24,17 @@ else {
             <td dir="ltr">@a.CrNumber</td>
             <td><partial name="_LicenseBadge" model="a.LicenseStatus" /></td>
             <td>@a.Trips.Count</td>
+            <td>
+                @if (a.LicenseStatus == LicenseStatuses.Verified)
+                {
+                    <form method="post" asp-antiforgery="true" action="/admin/agencies/@a.Id/allowance" class="d-flex gap-1 allowance-form">
+                        <label class="visually-hidden" for="allow-@a.Id">@T["admin.allowance"]</label>
+                        <input class="form-control form-control-sm" type="number" min="0" max="50" id="allow-@a.Id" name="allowance" value="@a.TripAllowance" />
+                        <button class="btn btn-sm">@T["common.save"]</button>
+                    </form>
+                }
+                else { <span class="text-muted">—</span> }
+            </td>
             <td><div class="actions">
                 @foreach (var st in new[] { LicenseStatuses.Verified, LicenseStatuses.Rejected, LicenseStatuses.Pending }.Where(x => x != a.LicenseStatus))
                 {

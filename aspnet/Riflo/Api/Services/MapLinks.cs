@@ -26,5 +26,7 @@ public static class MapLinks
     }
 
     public static string GoogleMaps(LatLng p) => $"https://www.google.com/maps/search/?api=1&query={p.Lat.ToString("0.######", CultureInfo.InvariantCulture)},{p.Lng.ToString("0.######", CultureInfo.InvariantCulture)}";
+    /// <summary>Directions from where the phone is to the point (Google Maps picks walking or driving).</summary>
+    public static string Directions(LatLng p) => $"https://www.google.com/maps/dir/?api=1&destination={p.Lat.ToString("0.######", CultureInfo.InvariantCulture)},{p.Lng.ToString("0.######", CultureInfo.InvariantCulture)}";
     public static string GoogleMapsPlace(string placeId, string name) => $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(name)}&query_place_id={Uri.EscapeDataString(placeId)}";
 }

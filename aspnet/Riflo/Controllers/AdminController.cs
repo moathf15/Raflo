@@ -56,6 +56,11 @@ namespace Riflo.Controllers
         public async Task<IActionResult> SetLicense(int id, string status) =>
             await AfterChange(await Api.PostAsync($"api/Admin/Agencies/{id}/License", new LicenseStatusRequest(status)), nameof(Agencies));
 
+        // trips a verified campaign may create without asking for a code
+        [HttpPost("agencies/{id:int}/allowance")]
+        public async Task<IActionResult> SetAllowance(int id, int allowance) =>
+            await AfterChange(await Api.PostAsync($"api/Admin/Agencies/{id}/Allowance", new AllowanceRequest(allowance)), nameof(Agencies));
+
         [HttpGet("licenses")]
         public async Task<IActionResult> Licenses(string? q)
         {

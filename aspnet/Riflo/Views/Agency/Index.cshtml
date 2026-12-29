@@ -21,7 +21,9 @@
     <partial name="_Stat" model="@(("seat", T["stat.seats"], total.Seats, (string?)T.F("stat.free_seats", Math.Max(0, total.Seats - total.Assigned)), (string?)null))" />
     <partial name="_Stat" model="@(("check", T["stat.riders"], total.Assigned, (string?)null, (string?)null))" />
     <partial name="_Stat" model="@(("alert", T["stat.unassigned"], total.Unassigned, (string?)null, total.Unassigned > 0 ? "warn" : null))" />
+    <partial name="_Stat" model="@(("inbox", T["stat.requests"], total.Requests, (string?)T.F("stat.requests_sub", total.NewRequests, total.Confirmed), total.NewRequests > 0 ? "warn" : null))" />
 </div>
+@if (a.LicenseStatus == LicenseStatuses.Verified && a.TripAllowance > 0) { <div class="alert alert-success"><partial name="_Icon" model="@("check")" /><div>@T.F("agency.allowance_left", a.TripAllowance)</div></div> }
 
 <div class="card">
     <div class="card-header"><h2>@T["agency.trips"]</h2><span class="cell-sub">@Model.Trips.Count</span></div>

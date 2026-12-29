@@ -1,0 +1,42 @@
+@model BookingInput
+@{
+    var c = (CampaignView)ViewData["Campaign"]!; var t = c.Trip; var a = t.Agency!;
+    ViewData["Title"] = T["booking.title"];
+    bool whatsapp = (a.BookingWhatsApp ?? a.GuideWhatsApp) is not null;
+}
+<div class="crumbs"><a href="/t/@t.PublicId">@t.Title</a><span>/</span><span>@T["booking.title"]</span></div>
+<div class="grid-side">
+    <div class="card">
+        <div class="card-header"><h1 class="h5 mb-0">@T["booking.title"]</h1></div>
+        <div class="card-body">
+            <p class="text-muted">@T.F("booking.intro", a.NameAr, t.Title)</p>
+            <partial name="_Errors" />
+            <form method="post" asp-antiforgery="true" action="/t/@t.PublicId/book" class="row g-3">
+                <div class="col-12"><label class="form-label" for="Name">@T["booking.name"]</label>
+                    <input class="form-control" id="Name" name="Name" value="@Model.Name" required minlength="2" maxlength="80" autocomplete="name" /></div>
+                <div class="col-sm-6"><label class="form-label" for="People">@T["booking.people"]</label>
+                    <input class="form-control" type="number" id="People" name="People" value="@Model.People" min="1" max="50" required /></div>
+                <div class="col-sm-6"><label class="form-label" for="Phone">@T["booking.phone"] <span class="text-muted small">(@T["common.optional"])</span></label>
+                    <input class="form-control" id="Phone" name="Phone" value="@Model.Phone" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="9665XXXXXXXX" />
+                    <div class="field-msg">@T["booking.phone_help"]</div></div>
+                <div class="col-12"><label class="form-label" for="Note">@T["booking.note"] <span class="text-muted small">(@T["common.optional"])</span></label>
+                    <textarea class="form-control" id="Note" name="Note" maxlength="300" rows="2">@Model.Note</textarea></div>
+                <div class="col-12">
+                    <button class="btn @(whatsapp ? "btn-whatsapp" : "btn-riflo") w-100"><partial name="_Icon" model="@(whatsapp ? "chat" : "check")" />@(whatsapp ? T["booking.send_whatsapp"] : T["booking.send"])</button>
+                    <p class="small text-muted mt-2 mb-0">@T["booking.privacy"]</p>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card"><div class="card-body d-grid gap-2">
+        <div class="cell-sub">@a.NameAr</div>
+        <div class="cell-title">@t.Title</div>
+        <div class="small">@T.Date(t.StartDate) — @T.Date(t.EndDate)</div>
+        <div class="small text-muted">@t.HotelName</div>
+        <ol class="small mt-2 mb-0 booking-steps">
+            <li>@T["booking.step1"]</li>
+            <li>@(whatsapp ? T["booking.step2_wa"] : T["booking.step2"])</li>
+            <li>@T["booking.step3"]</li>
+        </ol>
+    </div></div>
+</div>

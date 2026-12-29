@@ -13,6 +13,10 @@ using Riflo.Models;
 namespace Riflo.Api.Controllers
 {
     public sealed record BusAssignRequest(int? BusId);
+    public sealed record RoomRequest(string? Room);
+    public sealed record NoticeRequest(string? Kind, string? Text);
+    public sealed record RequestStatusRequest(string? Status);
+    public sealed record BoardingRequest(int MemberId, DateOnly Date, string? Leg, bool Boarded);
 
     /// <summary>The agency's settings page: the agency and its form.</summary>
     public sealed class AgencySettingsPage
@@ -104,10 +108,12 @@ namespace Riflo.Api.Controllers
 
         // GET api/Agency/Trips/New   → an empty trip form (today, hotel at the Prophet's Mosque)
         [HttpGet("Trips/New")]
-        public TripInput NewTrip()
+        public async Task<TripInput> NewTrip()
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-            return new TripInput { StartDate = today, EndDate = today.AddDays(3), HotelLat = Planner.ProphetsMosque.Lat, HotelLng = Planner.ProphetsMosque.Lng };
+            var me = await db.Agencies.AsNoTracking().FirstAsync(a => a.OwnerUserId == UserId);
+            return new TripInput { StartDate = today, EndDate = today.AddDays(3), HotelLat = Planner.ProphetsMosque.Lat, HotelLng = Planner.ProphetsMosque.Lng,
+                Allowance = me.LicenseStatus == LicenseStatuses.Verified ? me.TripAllowance : 0 };
         }
 
         // GET api/Agency/Trips/{id}/Form
@@ -133,12 +139,16 @@ namespace Riflo.Api.Controllers
             if (input.EndDate < input.StartDate || input.EndDate.DayNumber - input.StartDate.DayNumber >= Planner.MaxDays) errors[nameof(input.EndDate)] = "err.plan_dates";
             TripCreationCode? creation = null;
             Agency? me = null;
+            bool useAllowance = false;
             if (input.Id == 0)
             {
-                // a new trip needs a code from the admin, for this campaign or for any campaign, unused and not expired
+                // a new trip needs a code from the admin (for this campaign or any, unused, not expired),
+                // or, for a verified campaign, one of the trips the admin allowed it (its allowance)
                 me = await MyAgencyAsync();
                 var norm = Codes.NormalizeTripCode(input.CreationCode);
-                if (string.IsNullOrWhiteSpace(input.CreationCode)) errors[nameof(input.CreationCode)] = "err.trip_code_required";
+                useAllowance = string.IsNullOrWhiteSpace(input.CreationCode) && me.LicenseStatus == LicenseStatuses.Verified && me.TripAllowance > 0;
+                if (useAllowance) { }
+                else if (string.IsNullOrWhiteSpace(input.CreationCode)) errors[nameof(input.CreationCode)] = "err.trip_code_required";
                 else if (norm is null) errors[nameof(input.CreationCode)] = "err.trip_code_bad";
                 else
                 {
@@ -154,11 +164,19 @@ namespace Riflo.Api.Controllers
             AgencyTrip trip;
             if (input.Id == 0)
             {
-                // claim the code first, atomically: two requests with one code cannot both create a trip
+                // claim the code (or one trip of the allowance) first, atomically: two requests cannot both use it
                 var now = DateTime.UtcNow;
-                var claimed = await db.TripCreationCodes.Where(c => c.Id == creation!.Id && c.UsedAt == null && c.RevokedAt == null)
-                    .ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, now).SetProperty(c => c.UsedByAgencyId, me!.Id));
-                if (claimed == 0) return FormErrors(new() { [nameof(input.CreationCode)] = "err.trip_code_used" });
+                if (useAllowance)
+                {
+                    var took = await db.Agencies.Where(a => a.Id == me!.Id && a.TripAllowance > 0).ExecuteUpdateAsync(x => x.SetProperty(a => a.TripAllowance, a => a.TripAllowance - 1));
+                    if (took == 0) return FormErrors(new() { [nameof(input.CreationCode)] = "err.trip_code_required" });
+                }
+                else
+                {
+                    var claimed = await db.TripCreationCodes.Where(c => c.Id == creation!.Id && c.UsedAt == null && c.RevokedAt == null)
+                        .ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, now).SetProperty(c => c.UsedByAgencyId, me!.Id));
+                    if (claimed == 0) return FormErrors(new() { [nameof(input.CreationCode)] = "err.trip_code_used" });
+                }
                 trip = new AgencyTrip { AgencyId = me!.Id, PublicId = Codes.PublicId() };
                 db.AgencyTrips.Add(trip);
             }
@@ -172,14 +190,19 @@ namespace Riflo.Api.Controllers
             trip.Title = input.Title.Trim(); trip.HotelName = input.HotelName.Trim(); trip.HotelLat = input.HotelLat!.Value; trip.HotelLng = input.HotelLng!.Value;
             trip.StartDate = input.StartDate; trip.EndDate = input.EndDate;
             try { await db.SaveChangesAsync(); }
-            catch when (creation is not null)
+            catch when (creation is not null || useAllowance)
             {
-                // the trip was not saved: give the code back
-                await db.TripCreationCodes.Where(c => c.Id == creation.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, (DateTime?)null).SetProperty(c => c.UsedByAgencyId, (int?)null));
+                // the trip was not saved: give the code (or the allowance) back
+                if (creation is not null)
+                    await db.TripCreationCodes.Where(c => c.Id == creation.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, (DateTime?)null).SetProperty(c => c.UsedByAgencyId, (int?)null));
+                else
+                    await db.Agencies.Where(a => a.Id == me!.Id).ExecuteUpdateAsync(x => x.SetProperty(a => a.TripAllowance, a => a.TripAllowance + 1));
                 throw;
             }
             if (creation is not null)
                 await db.TripCreationCodes.Where(c => c.Id == creation.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedTripId, trip.Id));
+            // a verified campaign's new trip gets its join code from the organization's name at once
+            if (me is not null) await JoinCodes.AssignMissingAsync(db, me, UserId);
             return Done("msg.saved", trip.Id);
         }
 
@@ -197,17 +220,90 @@ namespace Riflo.Api.Controllers
         }
 
         // GET api/Agency/Trips/{id}   → the trip with its programme, buses, riders and numbers
+        // GET api/Agency/Trips/{id}?date=2027-01-10&leg=go   → also its notices, booking requests and who boarded that day and leg
         [HttpGet("Trips/{id:int}")]
-        public async Task<IActionResult> Trip(int id)
+        public async Task<IActionResult> Trip(int id, [FromQuery] DateOnly? date, [FromQuery] string? leg)
         {
             var t = await MyTripAsync(id, full: true);
             if (t is null) return NotFound();
             var stats = (await Stats.ForTripsAsync(db, new[] { id }))[id];
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+            var day = date is DateOnly d && d >= t.StartDate && d <= t.EndDate ? d : today < t.StartDate ? t.StartDate : today > t.EndDate ? t.EndDate : today;
+            var l = BoardingCheck.Legs.Contains(leg) ? leg! : "go";
             return Ok(new TripDetail
             {
                 Trip = t, Stats = stats, Places = await catalogue.PublishedAsync(), PublicUrl = PublicUrl(t.PublicId),
-                CanPublish = t.Agency!.LicenseStatus == LicenseStatuses.Verified
+                CanPublish = t.Agency!.LicenseStatus == LicenseStatuses.Verified,
+                Notices = await db.TripNotices.AsNoTracking().Where(n => n.TripId == id).OrderByDescending(n => n.CreatedAt).Take(50).ToListAsync(),
+                Requests = await db.BookingRequests.AsNoTracking().Where(r => r.TripId == id).OrderBy(r => r.Status == BookingStatuses.New ? 0 : 1).ThenByDescending(r => r.CreatedAt).Take(300).ToListAsync(),
+                BoardingDate = day, BoardingLeg = l,
+                Boarded = (await db.BoardingChecks.AsNoTracking().Where(b => b.TripId == id && b.CheckDate == day && b.Leg == l).Select(b => b.MemberId).ToListAsync()).ToHashSet()
             });
+        }
+
+        // POST api/Agency/Trips/{id}/Notices   body: { kind, text }   → riders see it at the top of their page
+        [HttpPost("Trips/{id:int}/Notices")]
+        public async Task<IActionResult> AddNotice(int id, [FromBody] NoticeRequest r)
+        {
+            var t = await MyTripAsync(id);
+            if (t is null) return NotFound();
+            var text = (r.Text ?? "").Trim();
+            if (text.Length is < 3 or > 300) return Fail("err.notice_text");
+            if (!TripNotice.Kinds.Contains(r.Kind)) return Fail("err.notice_kind");
+            db.TripNotices.Add(new TripNotice { TripId = id, Kind = r.Kind!, Text = text, CreatedByUserId = UserId });
+            await db.SaveChangesAsync();
+            return Done("msg.notice_sent");
+        }
+
+        // POST api/Agency/Trips/{id}/Notices/{noticeId}/Delete
+        [HttpPost("Trips/{id:int}/Notices/{noticeId:int}/Delete")]
+        public async Task<IActionResult> DeleteNotice(int id, int noticeId)
+        {
+            if (await MyTripAsync(id) is null) return NotFound();
+            int n = await db.TripNotices.Where(x => x.Id == noticeId && x.TripId == id).ExecuteDeleteAsync();
+            return n == 0 ? NotFound() : Done("msg.deleted");
+        }
+
+        // POST api/Agency/Trips/{id}/Requests/{requestId}/Status   body: { status: New | Contacted | Confirmed | Declined }
+        [HttpPost("Trips/{id:int}/Requests/{requestId:int}/Status")]
+        public async Task<IActionResult> SetRequestStatus(int id, int requestId, [FromBody] RequestStatusRequest r)
+        {
+            if (await MyTripAsync(id) is null) return NotFound();
+            if (!BookingStatuses.All.Contains(r.Status)) return Fail("err.status");
+            var now = DateTime.UtcNow;
+            int n = await db.BookingRequests.Where(x => x.Id == requestId && x.TripId == id)
+                .ExecuteUpdateAsync(x => x.SetProperty(b => b.Status, r.Status!).SetProperty(b => b.UpdatedAt, now));
+            return n == 0 ? NotFound() : Done("msg.saved");
+        }
+
+        // POST api/Agency/Trips/{id}/Boarding   body: { memberId, date, leg, boarded }   → ticks a rider on (or off) the bus
+        [HttpPost("Trips/{id:int}/Boarding")]
+        public async Task<IActionResult> Boarding(int id, [FromBody] BoardingRequest r)
+        {
+            var t = await MyTripAsync(id);
+            if (t is null) return NotFound();
+            if (r.Date < t.StartDate || r.Date > t.EndDate || !BoardingCheck.Legs.Contains(r.Leg)) return Fail("err.boarding_day");
+            if (!await db.TripMembers.AnyAsync(m => m.Id == r.MemberId && m.TripId == id && m.Status == "Active")) return NotFound();
+            var existing = await db.BoardingChecks.FirstOrDefaultAsync(b => b.MemberId == r.MemberId && b.CheckDate == r.Date && b.Leg == r.Leg);
+            if (r.Boarded && existing is null) db.BoardingChecks.Add(new BoardingCheck { TripId = id, MemberId = r.MemberId, CheckDate = r.Date, Leg = r.Leg!, CheckedByUserId = UserId });
+            else if (!r.Boarded && existing is not null) db.BoardingChecks.Remove(existing);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) when (r.Boarded) { /* ticked twice at once: it is already on */ }
+            return Done();
+        }
+
+        // POST api/Agency/Trips/{id}/Members/{memberId}/Room   body: { room }   (empty clears it)
+        [HttpPost("Trips/{id:int}/Members/{memberId:int}/Room")]
+        public async Task<IActionResult> SetRoom(int id, int memberId, [FromBody] RoomRequest r)
+        {
+            var t = await MyTripAsync(id, full: true);
+            var m = t?.Members.FirstOrDefault(x => x.Id == memberId && x.Status == "Active");
+            if (m is null) return NotFound();
+            var room = (r.Room ?? "").Trim();
+            if (room.Length > 20) return Fail("err.room");
+            m.RoomNumber = room.Length == 0 ? null : room;
+            await db.SaveChangesAsync();
+            return Done("msg.saved");
         }
 
         // POST api/Agency/Trips/{tripId}/Events   body: EventInput (Id = 0 for a new event)
@@ -347,7 +443,7 @@ namespace Riflo.Api.Controllers
             var t = await MyTripAsync(id, full: true);
             var m = t?.Members.FirstOrDefault(x => x.Id == memberId);
             if (m is null) return NotFound();
-            m.Status = "Removed"; m.BusId = null;
+            m.Status = "Removed"; m.BusId = null; m.RoomNumber = null;
             await db.SaveChangesAsync();
             return Done("msg.member_removed");
         }
@@ -359,11 +455,11 @@ namespace Riflo.Api.Controllers
             var t = await MyTripAsync(id, full: true);
             if (t is null) return NotFound();
             var sb = new StringBuilder();
-            sb.AppendLine(string.Join(",", T["csv.bus"], T["csv.plate"], T["csv.name"], T["csv.username"], T["csv.joined"]));
+            sb.AppendLine(string.Join(",", T["csv.bus"], T["csv.plate"], T["csv.name"], T["csv.username"], T["field.room"], T["csv.joined"]));
             foreach (var m in t.Members.Where(m => m.Status == "Active").OrderBy(m => t.Buses.FirstOrDefault(b => b.Id == m.BusId)?.Name ?? "\uffff").ThenBy(m => m.User!.DisplayName))
             {
                 var bus = t.Buses.FirstOrDefault(b => b.Id == m.BusId);
-                sb.AppendLine(string.Join(",", Csv.Cell(bus?.Name ?? T["agency.no_bus"]), Csv.Cell(bus?.PlateNumber), Csv.Cell(m.User!.DisplayName), Csv.Cell(m.User.UserName), m.JoinedAt.ToString("yyyy-MM-dd")));
+                sb.AppendLine(string.Join(",", Csv.Cell(bus?.Name ?? T["agency.no_bus"]), Csv.Cell(bus?.PlateNumber), Csv.Cell(m.User!.DisplayName), Csv.Cell(m.User.UserName), Csv.Cell(m.RoomNumber), m.JoinedAt.ToString("yyyy-MM-dd")));
             }
             return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"riders-{t.Id}.csv");
         }

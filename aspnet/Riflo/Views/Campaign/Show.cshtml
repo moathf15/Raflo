@@ -4,6 +4,7 @@
     ViewData["Title"] = t.Title;
     var hotel = MapLinks.GoogleMaps(new LatLng(t.HotelLat, t.HotelLng));
     var agencyName = T.Lang == "ar" || a.NameEn is null ? a.NameAr : a.NameEn;
+    var contact = Riflo.Api.Controllers.CampaignsController.ContactUrl(t, Model.VisitorName is { } who ? T.F("pilgrim.whatsapp_message", who, t.Title) : T.F("campaign.question_message", t.Title, Model.PublicUrl));
 }
 @if (!Model.Verified) { <div class="alert alert-warning"><partial name="_Icon" model="@("alert")" /><div>@T["campaign.not_verified_preview"]</div></div> }
 <section class="hero-card">
@@ -11,10 +12,11 @@
     <h1 class="h3 mb-1">@t.Title</h1>
     <p class="mb-3">@T.Date(t.StartDate) — @T.Date(t.EndDate)</p>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-riflo" href="@hotel" target="_blank" rel="noopener"><partial name="_Icon" model="@("pin")" />@t.HotelName</a>
-        @if (a.GuideWhatsApp is not null) { <a class="btn btn-accent" href="https://wa.me/@a.GuideWhatsApp" target="_blank" rel="noopener"><partial name="_Icon" model="@("chat")" />@T["campaign.talk_to_guide"]</a> }
+        @if (Model.Verified && contact is not null) { <a class="btn btn-whatsapp" href="@contact" target="_blank" rel="noopener"><partial name="_Icon" model="@("chat")" />@T["pilgrim.whatsapp_campaign"]</a> }
+        <a class="btn btn-outline-riflo" href="@MapLinks.Directions(new LatLng(t.HotelLat, t.HotelLng))" target="_blank" rel="noopener"><partial name="_Icon" model="@("pin")" />@t.HotelName</a>
     </div>
 </section>
+@if (Model.Notices.Count > 0) { <div class="mb-3"><partial name="_Notices" model="Model.Notices" /></div> }
 <div class="card">
     <div class="card-header"><h2>@T["campaign.programme"]</h2><span class="cell-sub">@t.Events.Count</span></div>
     <div class="card-body">
@@ -48,11 +50,11 @@
                 </div>
             }
         </div></div>
-        @if (Model.Verified && (a.BookingWhatsApp is not null || a.BookingUrl is not null))
+        @if (Model.Verified && !Model.IsMember)
         {
             <div class="card"><div class="card-header"><h2>@T["campaign.not_booked"]</h2></div><div class="card-body">
                 <p class="small">@T["campaign.booking_help"]</p>
-                <a class="btn btn-accent w-100" href="/t/@t.PublicId/book" rel="nofollow noopener" target="_blank">@T["campaign.join_this"]</a>
+                <a class="btn btn-accent w-100" href="/t/@t.PublicId/book" rel="nofollow">@T["campaign.join_this"]</a>
                 <p class="small text-muted mt-2 mb-0">@T["campaign.booking_privacy"]</p>
             </div></div>
         }

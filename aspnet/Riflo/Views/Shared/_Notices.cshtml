@@ -1,0 +1,17 @@
+@model IEnumerable<TripNotice>
+@{ var list = Model.ToList(); }
+@if (list.Count > 0)
+{
+    <section class="notices" aria-label="@T["notice.title"]">
+        @foreach (var n in list)
+        {
+            <div class="notice notice--@n.Kind">
+                <span class="notice__icon"><partial name="_Icon" model="@(n.Kind == "meeting" ? "pin" : n.Kind == "time" ? "clock" : n.Kind == "urgent" ? "alert" : "info")" /></span>
+                <div>
+                    <div class="notice__head"><strong>@T["notice." + n.Kind]</strong><time class="cell-sub" datetime="@n.CreatedAt.ToString("o")" dir="ltr">@n.CreatedAt.AddHours(3).ToString("yyyy-MM-dd HH:mm")</time></div>
+                    <div>@n.Text</div>
+                </div>
+            </div>
+        }
+    </section>
+}

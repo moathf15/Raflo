@@ -398,3 +398,26 @@ svg.ico { width: 18px; height: 18px; flex: 0 0 auto; }
 [dir='ltr'] .shell { background: linear-gradient(90deg, var(--palm-900) var(--sidebar), transparent var(--sidebar)); }
 .main-col { background: var(--ivory); min-height: 100vh; }
 @media (max-width: 991.98px) { .shell, [dir='ltr'] .shell { background: none; } }
+
+/* ---------- v2: WhatsApp, notices, boarding, requests ---------- */
+.btn-whatsapp { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
+.btn-whatsapp:hover, .btn-whatsapp:focus-visible { background: #17733e; border-color: #17733e; color: #fff; }
+.stats--3 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.notices { display: grid; gap: 8px; }
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--line); border-inline-start: 4px solid var(--info); background: var(--info-bg); }
+.notice__icon { color: var(--info); padding-top: 2px; }
+.notice__head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.notice--meeting { border-inline-start-color: var(--palm-500); background: var(--good-bg); } .notice--meeting .notice__icon { color: var(--good); }
+.notice--time { border-inline-start-color: var(--warn); background: var(--warn-bg); } .notice--time .notice__icon { color: var(--warn); }
+.notice--urgent { border-inline-start-color: var(--bad); background: var(--bad-bg); } .notice--urgent .notice__icon { color: var(--bad); }
+.badge-dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-inline-start: 6px; border-radius: 10px; background: var(--terracotta); color: #fff; font-size: 12px; }
+.board-list { list-style: none; margin: 0; padding: 0; }
+.board-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
+.board-list li.is-on { background: var(--good-bg); }
+.btn-board { min-width: 110px; min-height: 40px; border: 1.5px solid var(--line); }
+.btn-board.on { background: var(--good); border-color: var(--good); color: #fff; }
+.allowance-form input, .room-form input { width: 88px; }
+.booking-steps { padding-inline-start: 18px; display: grid; gap: 4px; }
+select.status-new { border-color: var(--terracotta); } select.status-confirmed { border-color: var(--good); } select.status-declined { color: var(--muted); }
+.offline-bar { position: sticky; top: 0; z-index: 1050; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid #ecd2a5; padding: 8px 16px; text-align: center; font-size: 14px; }
+.booked { max-width: 560px; margin: 24px auto; }

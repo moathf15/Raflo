@@ -210,3 +210,22 @@
     const pk = pickers.find(x => x.el.dataset.lat === inp.dataset.lat); if (pk) pk.place([p.lat, p.lng], true);
   }));
 })();
+
+// v2: open WhatsApp after a booking request; the pilgrim's offline copy.
+(function () {
+  "use strict";
+  const go = document.querySelector(".js-go[data-go]");
+  if (go) setTimeout(() => { window.location.href = go.dataset.go; }, 700);
+
+  const bar = document.querySelector(".offline-bar");
+  const showBar = () => { if (bar) bar.hidden = navigator.onLine; };
+  window.addEventListener("online", showBar); window.addEventListener("offline", showBar); showBar();
+
+  if ("serviceWorker" in navigator) {
+    if (document.body.dataset.sw === "on") navigator.serviceWorker.register("/sw.js").catch(() => { });
+    // signing out (or arriving at the sign-in page) removes the saved pages from this phone
+    const clear = () => { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("clear"); if (window.caches) caches.delete("riflo-pages-v1"); };
+    document.querySelectorAll('form[action="/account/logout"]').forEach(f => f.addEventListener("submit", clear));
+    if (document.body.dataset.sw === "clear") clear();
+  }
+})();

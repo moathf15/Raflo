@@ -150,10 +150,17 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   await pub.goto(publicUrl);
   must((await pub.content()).includes('Join this campaign'), 'public campaign page (en) with booking button');
   await pub.screenshot({ path: shots + 'campaign-public-en.png', fullPage: true });
-  // Booking redirects to the agency's WhatsApp.
-  const bookResp = await pub.request.get(publicUrl + '/book', { maxRedirects: 0 });
-  const resp = { url: () => bookResp.headers()['location'] || '' };
-  must(resp && resp.url().includes('wa.me/966557654321'), 'booking opens the agency WhatsApp');
+  // Booking: a short request is kept for the campaign, then the page opens the campaign's WhatsApp by itself.
+  let waUrl = '';
+  await pub.route('https://wa.me/**', r => { waUrl = r.request().url(); r.fulfill({ status: 200, contentType: 'text/html', body: '<p>wa</p>' }); });
+  await Promise.all([pub.waitForNavigation(), pub.click('a[href$="/book"]')]);
+  await pub.fill('#Name', 'Yusuf'); await pub.fill('#People', '4'); await pub.fill('#Phone', '0551112233');
+  await pub.screenshot({ path: shots + 'booking-form-en.png', fullPage: true });
+  await Promise.all([pub.waitForNavigation(), pub.click('form[action$="/book"] button')]);
+  must((await pub.content()).includes('Your request number'), 'booking request saved, number shown');
+  await pub.screenshot({ path: shots + 'booking-sent-en.png', fullPage: true });
+  await pub.waitForURL(/wa\.me/, { timeout: 5000 });
+  must(waUrl.includes('wa.me/966557654321') && decodeURIComponent(waUrl).includes('Yusuf'), 'then opens the campaign WhatsApp with the request in the message');
 
   // 5) Pilgrims register (Urdu, Indonesian), join with the code.
   const pilgrims = [];
@@ -209,6 +216,38 @@ function must(cond, msg) { if (!cond) throw new Error('FAILED: ' + msg); log('ok
   // Pilgrim sees the bus.
   await ur.goto(B + '/me');
   must((await ur.content()).includes('باص'), 'pilgrim sees their bus');
+
+  // 7b) Field work: the booking request, a notice, rooms, boarding.
+  await ag.goto(tripUrl + '?tab=requests');
+  must((await ag.content()).includes('Yusuf'), 'agency sees the booking request');
+  await Promise.all([ag.waitForNavigation(), ag.selectOption('select[name="status"]', 'Contacted')]);
+  must((await ag.locator('select[name="status"]').inputValue()) === 'Contacted', 'request marked contacted');
+  await ag.screenshot({ path: shots + 'agency-requests-ar.png', fullPage: true });
+  await ag.goto(tripUrl + '?tab=notices');
+  await ag.click('label[for="nk-meeting"]');
+  await ag.fill('#n-text', 'التجمع عند البوابة ٢٥ الساعة ٨:٣٠ بدل البوابة ٢١');
+  await Promise.all([ag.waitForNavigation(), ag.click('form[action$="/notices"] button')]);
+  must((await ag.content()).includes('البوابة ٢٥'), 'notice sent');
+  await ag.screenshot({ path: shots + 'agency-notices-ar.png', fullPage: true });
+  await ag.goto(tripUrl + '?tab=riders');
+  for (let i = 0; i < 2; i++) {
+    await ag.goto(tripUrl + '?tab=riders');
+    await ag.locator('form.room-form input[name="room"]').nth(i).fill(String(1201 + i));
+    await Promise.all([ag.waitForNavigation(), ag.locator('form.room-form button').nth(i).click()]);
+  }
+  await ag.goto(tripUrl + '?tab=boarding');
+  must((await ag.locator('.board-list li').count()) === 3, 'boarding list has the 3 riders');
+  await Promise.all([ag.waitForNavigation(), ag.locator('.board-list li:not(.is-on) .btn-board').first().click()]);
+  await Promise.all([ag.waitForNavigation(), ag.locator('.board-list li:not(.is-on) .btn-board').first().click()]);
+  must((await ag.locator('.board-list li.is-on').count()) === 2, 'two riders ticked on the bus');
+  await ag.screenshot({ path: shots + 'agency-boarding-ar.png', fullPage: true });
+  for (const [, p] of pilgrims) { await p.goto(B + '/me'); }
+  const seen = await Promise.all(pilgrims.map(async ([, p]) => (await p.content()).includes('البوابة ٢٥')));
+  must(seen.every(x => x), 'every rider sees the notice on their page');
+  const roomsSeen = await Promise.all(pilgrims.map(async ([, p]) => /120[12]/.test(await p.content())));
+  must(roomsSeen.filter(x => x).length === 2, 'two riders see their room');
+  must((await ur.locator('a.btn-whatsapp[href^="https://wa.me/"]').count()) > 0, 'pilgrim has a WhatsApp button to the campaign');
+  await ur.screenshot({ path: shots + 'pilgrim-v2-ur.png', fullPage: true });
 
   // 8) Second agency with an unknown licence is pending; cannot see the other agency's trip.
   const ag2 = await ctx('en');

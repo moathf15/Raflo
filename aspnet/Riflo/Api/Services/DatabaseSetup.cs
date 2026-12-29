@@ -41,7 +41,7 @@ public static class DatabaseSetup
         await db.OpenAsync();
         await using (var check = new SqlCommand(
             "SELECT CASE WHEN OBJECT_ID(N'dbo.Users', N'U') IS NULL OR COL_LENGTH(N'dbo.Users', N'SecurityStamp') IS NULL " +
-            "OR OBJECT_ID(N'dbo.TripCreationCodes', N'U') IS NULL OR NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = N'Places') THEN 1 ELSE 0 END", db))
+            "OR OBJECT_ID(N'dbo.TripCreationCodes', N'U') IS NULL OR OBJECT_ID(N'dbo.BoardingChecks', N'U') IS NULL OR COL_LENGTH(N'dbo.Agencies', N'TripAllowance') IS NULL OR NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = N'Places') THEN 1 ELSE 0 END", db))
         {
             if ((int)(await check.ExecuteScalarAsync())! == 0) return;
         }

@@ -15,6 +15,8 @@ public class Agency
     public string? GuideWhatsApp { get; set; }
     public string? BookingWhatsApp { get; set; }
     public string? BookingUrl { get; set; }
+    /// <summary>Trips the admin lets this campaign create without a code (each new trip uses one).</summary>
+    public int TripAllowance { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<AgencyTrip> Trips { get; set; } = new();
 }

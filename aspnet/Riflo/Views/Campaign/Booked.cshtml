@@ -1,0 +1,17 @@
+@{
+    ViewData["Title"] = T["booking.title"];
+    var url = ViewData["Url"] as string; bool wa = url?.StartsWith("https://wa.me/") == true;
+}
+<div class="card booked">
+    <div class="empty">
+        <div class="empty__icon"><partial name="_Icon" model="@("check")" /></div>
+        <h1 class="h4">@T["msg.booking_sent"]</h1>
+        <p>@T["booking.request_no"] <strong dir="ltr">#@ViewData["RequestId"]</strong></p>
+        @if (url is not null)
+        {
+            <a class="btn @(wa ? "btn-whatsapp" : "btn-riflo") btn-lg js-go" href="@url" rel="noopener" data-go="@url"><partial name="_Icon" model="@(wa ? "chat" : "link")" />@(wa ? T["booking.open_whatsapp"] : T["booking.open_page"])</a>
+            <p class="small text-muted mt-3 mb-0">@T["booking.opening"]</p>
+        }
+        <p class="mt-3 mb-0"><a href="/t/@ViewData["PublicId"]">@T["booking.back"]</a></p>
+    </div>
+</div>

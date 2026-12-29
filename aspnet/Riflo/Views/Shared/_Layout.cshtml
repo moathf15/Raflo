@@ -9,7 +9,8 @@
 <!DOCTYPE html>
 <html lang="@T.Lang" dir="@(T.Rtl ? "rtl" : "ltr")">
 <head><partial name="_Head" /></head>
-<body class="lang-@T.Lang">
+<body class="lang-@T.Lang" data-sw="@(User.IsInRole(Roles.Pilgrim) ? "on" : "")">
+<div class="offline-bar" role="status" hidden>@T["offline.bar"]</div>
 <a class="skip" href="#main">@T["nav.skip"]</a>
 <header class="app-top">
     <div class="app-top__in">

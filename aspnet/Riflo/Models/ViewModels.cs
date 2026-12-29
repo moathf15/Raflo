@@ -53,6 +53,16 @@ public class TripInput
     public DateOnly EndDate { get; set; }
     /// <summary>New trips only: the single-use code the admin issued (RT-XXXX-XXXX).</summary>
     public string? CreationCode { get; set; }
+    /// <summary>New trips only: trips the admin still allows this campaign without a code (shown on the form).</summary>
+    public int Allowance { get; set; }
+}
+
+public class BookingInput
+{
+    public string Name { get; set; } = "";
+    public string? Phone { get; set; }
+    public int People { get; set; } = 1;
+    public string? Note { get; set; }
 }
 
 public class EventInput
@@ -100,14 +110,15 @@ public class PlanInput
     public string? RawdahEnd { get; set; }
 }
 
-public sealed record TripStats(int Members, int Buses, int Seats, int Assigned, int Unassigned, int LinkOpened, int PlanCreated, int JoinClicked, int Joined);
+public sealed record TripStats(int Members, int Buses, int Seats, int Assigned, int Unassigned, int LinkOpened, int PlanCreated, int JoinClicked, int Joined, int Requests = 0, int NewRequests = 0, int Confirmed = 0);
 
 public class AgencyDashboard
 {
     public required Agency Agency { get; init; }
     public required List<(AgencyTrip Trip, TripStats Stats)> Trips { get; init; }
     public TripStats Total => new(Trips.Sum(t => t.Stats.Members), Trips.Sum(t => t.Stats.Buses), Trips.Sum(t => t.Stats.Seats), Trips.Sum(t => t.Stats.Assigned),
-        Trips.Sum(t => t.Stats.Unassigned), Trips.Sum(t => t.Stats.LinkOpened), Trips.Sum(t => t.Stats.PlanCreated), Trips.Sum(t => t.Stats.JoinClicked), Trips.Sum(t => t.Stats.Joined));
+        Trips.Sum(t => t.Stats.Unassigned), Trips.Sum(t => t.Stats.LinkOpened), Trips.Sum(t => t.Stats.PlanCreated), Trips.Sum(t => t.Stats.JoinClicked), Trips.Sum(t => t.Stats.Joined),
+        Trips.Sum(t => t.Stats.Requests), Trips.Sum(t => t.Stats.NewRequests), Trips.Sum(t => t.Stats.Confirmed));
 }
 
 public class TripDetail
@@ -117,6 +128,11 @@ public class TripDetail
     public required IReadOnlyList<Place> Places { get; init; }
     public required string PublicUrl { get; init; }
     public bool CanPublish { get; init; }
+    public List<TripNotice> Notices { get; init; } = new();
+    public List<BookingRequest> Requests { get; init; } = new();
+    public DateOnly BoardingDate { get; init; }
+    public string BoardingLeg { get; init; } = "go";
+    public HashSet<int> Boarded { get; init; } = new();
 }
 
 public class CampaignView
@@ -128,12 +144,17 @@ public class CampaignView
     public bool IsPilgrim { get; init; }
     public bool Verified { get; init; }
     public string? JoinError { get; set; }
+    public List<TripNotice> Notices { get; init; } = new();
+    /// <summary>The signed-in visitor's display name (for the WhatsApp message), if any.</summary>
+    public string? VisitorName { get; init; }
 }
 
 public class PilgrimDashboard
 {
     public required User User { get; init; }
     public required List<TripMember> Memberships { get; init; }
+    /// <summary>Member id → the legs (go / back) they were ticked on the bus today.</summary>
+    public Dictionary<int, List<string>> BoardedToday { get; init; } = new();
     public required List<PilgrimPlan> Plans { get; init; }
     public required IReadOnlyDictionary<string, Place> Places { get; init; }
 }

@@ -51,10 +51,14 @@ namespace Riflo.Api.Controllers
             bool isPilgrim = User.IsInRole(Roles.Pilgrim);
             bool member = isPilgrim && await db.TripMembers.AnyAsync(m => m.TripId == trip.Id && m.UserId == UserId && m.Status == "Active");
             trip.JoinCode = null; // the code is given by the agency, never shown on the page
+            bool owner = User.IsInRole(Roles.Agency) && trip.Agency.OwnerUserId == UserId;
             return Ok(new CampaignView
             {
                 Trip = trip, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id), PublicUrl = PublicUrl(publicId),
-                IsMember = member, IsPilgrim = isPilgrim, Verified = verified
+                IsMember = member, IsPilgrim = isPilgrim, Verified = verified,
+                // notices are for the campaign's riders, not for every visitor
+                Notices = member || owner ? await db.TripNotices.AsNoTracking().Where(n => n.TripId == trip.Id).OrderByDescending(n => n.CreatedAt).Take(5).ToListAsync() : new(),
+                VisitorName = User.Identity?.IsAuthenticated == true ? User.FindFirst(TokenService.DisplayClaim)?.Value : null
             });
         }
 
@@ -69,19 +73,40 @@ namespace Riflo.Api.Controllers
             return Done("msg.joined");
         }
 
-        // POST api/Campaigns/{publicId}/Book   → { url }: the agency's WhatsApp or booking page. Only the click is counted.
-        [HttpPost("{publicId}/Book"), AllowAnonymous]
-        public async Task<IActionResult> Book(string publicId)
+        // POST api/Campaigns/{publicId}/Book   body: BookingInput   → { data: requestId, url }
+        // The request is kept for the campaign to follow up, then the visitor goes straight to the campaign's WhatsApp
+        // (or its booking page) with a message that carries the request number.
+        [HttpPost("{publicId}/Book"), AllowAnonymous, EnableRateLimiting("auth")]
+        public async Task<IActionResult> Book(string publicId, [FromBody] BookingInput input)
         {
             var trip = await LoadAsync(publicId);
             if (trip is null || trip.Agency!.LicenseStatus != LicenseStatuses.Verified) return NotFound();
+            var errors = new Dictionary<string, string>();
+            var name = (input.Name ?? "").Trim();
+            if (name.Length is < 2 or > 80) errors[nameof(input.Name)] = "err.booking_name";
+            string? phone = AccountRules.NormalizePhone(input.Phone);
+            if (!string.IsNullOrWhiteSpace(input.Phone) && phone is null) errors[nameof(input.Phone)] = "err.phone";
+            if (input.People is < 1 or > 50) errors[nameof(input.People)] = "err.booking_people";
+            if ((input.Note ?? "").Length > 300) errors[nameof(input.Note)] = "err.booking_note";
+            if (errors.Count > 0) return FormErrors(errors);
+            var req = new BookingRequest
+            {
+                TripId = trip.Id, UserId = User.Identity?.IsAuthenticated == true ? UserId : null, Name = name, Phone = phone, People = input.People,
+                Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()
+            };
+            db.BookingRequests.Add(req);
             Stats.Count(db, trip.Id, "join_clicked");
             await db.SaveChangesAsync();
-            var a = trip.Agency;
-            string? url = null;
-            if (a.BookingWhatsApp is { } wa) url = $"https://wa.me/{wa}?text={Uri.EscapeDataString(T.F("campaign.booking_message", trip.Title, a.NameAr, PublicUrl(publicId)))}";
-            else if (a.BookingUrl is { } b && Uri.TryCreate(b, UriKind.Absolute, out var u) && u.Scheme == "https") url = u.ToString();
-            return Ok(new { url });
+            return Ok(new { data = req.Id, url = ContactUrl(trip, T.F("campaign.booking_message_req", trip.Title, name, input.People, req.Id, PublicUrl(publicId))) });
+        }
+
+        /// <summary>The campaign's WhatsApp (booking number, else the guide's) with a ready message; else its https booking page.</summary>
+        public static string? ContactUrl(AgencyTrip trip, string message)
+        {
+            var a = trip.Agency!;
+            if ((a.BookingWhatsApp ?? a.GuideWhatsApp) is { } wa) return $"https://wa.me/{wa}?text={Uri.EscapeDataString(message)}";
+            if (a.BookingUrl is { } b && Uri.TryCreate(b, UriKind.Absolute, out var u) && u.Scheme == "https") return u.ToString();
+            return null;
         }
     }
 }

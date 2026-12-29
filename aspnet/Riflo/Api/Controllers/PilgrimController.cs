@@ -35,10 +35,15 @@ namespace Riflo.Api.Controllers
                 .Include(m => m.Bus).Include(m => m.Trip!).ThenInclude(t => t.Agency)
                 .Include(m => m.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.Places)
                 .Include(m => m.Trip!).ThenInclude(t => t.Events).ThenInclude(e => e.CustomPlaces)
+                .Include(m => m.Trip!).ThenInclude(t => t.Notices.OrderByDescending(n => n.CreatedAt).Take(5))
                 .AsSplitQuery().OrderByDescending(m => m.Trip!.StartDate).ToListAsync();
             foreach (var m in memberships) m.Trip!.JoinCode = null;
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+            var ids = memberships.Select(m => m.Id).ToList();
+            var boarded = (await db.BoardingChecks.AsNoTracking().Where(b => ids.Contains(b.MemberId) && b.CheckDate == today).Select(b => new { b.MemberId, b.Leg }).ToListAsync())
+                .GroupBy(b => b.MemberId).ToDictionary(g => g.Key, g => g.Select(x => x.Leg).ToList());
             var myPlans = await db.PilgrimPlans.AsNoTracking().Where(p => p.UserId == UserId).OrderByDescending(p => p.UpdatedAt).ToListAsync();
-            return new PilgrimDashboard { User = user, Memberships = memberships, Plans = myPlans, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id) };
+            return new PilgrimDashboard { User = user, Memberships = memberships, BoardedToday = boarded, Plans = myPlans, Places = (await catalogue.AllAsync()).ToDictionary(p => p.Id) };
         }
 
         // POST api/Pilgrim/Join   body: { code }   (the same code as on the campaign page)
